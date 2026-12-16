@@ -1,0 +1,1 @@
+"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe" install --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --wait --norestart --quiet

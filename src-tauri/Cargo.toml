@@ -1,0 +1,77 @@
+﻿[package]
+name = "photoverse-ai"
+version = "0.1.0"
+description = "AI-powered universal photo and video management application"
+authors = ["PhotoVerse AI Team"]
+license = "MIT"
+repository = "https://github.com/photoverse-ai/photoverse-ai"
+edition = "2024"
+rust-version = "1.90"
+
+[lib]
+name = "photoverse_ai"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.4" }
+
+[dependencies]
+tauri = { version = "2.12.5", features = ["image"] }
+tauri-plugin-log = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-store = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-process = "2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_bytes = "0.11"
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "sqlite", "chrono", "uuid", "json", "migrate", "macros"] }
+tokio = { version = "1.42", features = ["full"] }
+tokio-util = "0.7"
+tokio-stream = "0.1"
+futures = "0.3"
+async-trait = "0.1"
+walkdir = "2"
+ignore = "0.4"
+notify = { version = "6.1", features = ["crossbeam-channel"] }
+image = { version = "0.25", features = ["jpeg", "png", "gif", "webp", "tiff", "bmp", "ico", "hdr", "exr", "tga", "dds", "qoi", "avif"] }
+imageproc = "0.25"
+exif = "0.0"
+kamadak-exif = "0.3"
+blake3 = "1.5"
+sha2 = "0.10"
+twox-hash = "2.1"
+uuid = { version = "1.8", features = ["v4", "v7", "serde", "fast-rng"] }
+chrono = { version = "0.4", features = ["serde"] }
+time = "0.3"
+config = "0.14"
+toml = "0.8"
+log = "0.4"
+env_logger = "0.11"
+tracing = { version = "0.1", features = ["log"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "time"] }
+anyhow = "1.0"
+thiserror = "1.0"
+lazy_static = "1.4"
+once_cell = "1.19"
+parking_lot = "0.12"
+dashmap = "6.1"
+crossbeam = "0.8"
+rayon = "1.10"
+# ort = { version = "2.0.0-rc.15", features = ["default"] }  # Temporarily disabled - requires Rust 1.92
+ndarray = "0.16"
+flate2 = "1.0"
+zstd = "0.13"
+reqwest = { version = "0.12", features = ["json", "rustls-tls", "blocking"] }
+clap = { version = "4.5", features = ["derive"] }
+
+
+
+
+
+
+
+
