@@ -8,6 +8,7 @@
 - [ ] Add automated tests; Vitest currently finds no test files.
 - [ ] Run the desktop app and verify drive discovery, scanning, thumbnails, offline/reconnect handling, and original-file safety.
 - [ ] Verify CI and install-test the generated Windows package.
+- [ ] Push the pending Windows verification workflow to `main` and inspect the Actions result.
 
 ## Phase 1 — Core desktop library
 

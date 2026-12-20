@@ -13,6 +13,8 @@
 - `rtk cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` — **passes**.
 - `rtk npm audit --omit=dev` — **0 production dependency vulnerabilities** after updating React Router to 7.18.8.
 - Updated Vite/Rolldown and Vitest to address critical development-tool advisories; CI now selects Node 22.
+- Added a read-only Windows GitHub Actions verification job for pushes to `main`; it checks the frontend bundle and Rust backend. The release/installer job remains tag-only.
+- Removed the stale embedded credential from the local `origin` URL. Publishing should use Git Credential Manager rather than a token in the URL.
 - Corrected frontend/Rust enum serialization conventions for media, albums, duplicate types/resolutions, and project status.
 - Replaced stale Tauri JS APIs and removed the unused generic shell-command wrapper.
 - `rtk npm test -- --run` — **not run successfully**: Vitest reports no test files exist.
@@ -23,15 +25,14 @@
 - No verified desktop launch, media scan, drive reconnect, or installer.
 - Full `npm audit` still reports **5 moderate development-dependency findings** in the ESLint dependency chain. No critical findings remain; production-only audit is clean.
 - No automated frontend tests currently exist.
-- Source/documentation changes are committed locally on `main`; they have not been pushed or released. Several pre-existing build logs/helper files remain untracked.
+- The workflow change is pending locally and has not yet run on GitHub. Source changes have not been pushed or released. Several pre-existing build logs/helper files remain untracked.
 
 ## Next development task
 
-1. Resolve the Windows MSVC toolchain selection and linker/Windows SDK library paths, then run `cargo check` and the Tauri build.
-2. Resolve the remaining moderate ESLint dependency findings and rerun build/tests/audit.
-3. Add focused tests for the Tauri boundary, pagination, settings, and viewer.
-4. Exercise the app against a disposable sample-media folder; verify scanning never alters originals.
-5. Verify the CI workflow, then produce and install-test a Windows installer before tagging a release.
+1. Commit and push the pending workflow change using Git Credential Manager; complete any browser sign-in prompt locally.
+2. Check the Windows Actions verification result and fix any Rust compile errors it reports.
+3. Only after verification succeeds, run the tag-based installer build and install-test the result.
+4. Resolve the remaining moderate ESLint dependency findings, add focused tests, and exercise the app against disposable sample media.
 
 ## Security reminder
 
