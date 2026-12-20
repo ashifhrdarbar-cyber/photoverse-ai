@@ -1,10 +1,10 @@
-﻿use std::path::Path;
-use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use crate::models::*;
 use crate::error::{AppError, Result};
-use tracing::{info, warn, error, debug};
+use crate::models::*;
+use chrono::{DateTime, Utc};
 use serde_json::Value;
+use std::path::Path;
+use tracing::{debug, error, info, warn};
+use uuid::Uuid;
 
 pub struct MetadataExtractor {
     exiftool_path: String,
@@ -26,8 +26,17 @@ impl MetadataExtractor {
         let path = Path::new(file_path);
         let metadata = std::fs::metadata(path)?;
         let file_size = metadata.len() as i64;
-        let modified_at = metadata.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0));
-        let created_at = metadata.created().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0)).unwrap_or_else(Utc::now);
+        let modified_at = metadata
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0));
+        let created_at = metadata
+            .created()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0))
+            .unwrap_or_else(Utc::now);
 
         // Compute hashes
         let hash = Self::compute_blake3_hash(path)?;
@@ -41,13 +50,38 @@ impl MetadataExtractor {
         let exif_data = self.extract_exiftool(path).await?;
 
         // Extract basic image/video metadata
-        let (width, height, duration, frame_rate, taken_at, orientation, camera_make, camera_model, lens_model, focal_length, aperture, iso, exposure_time, gps_latitude, gps_longitude, gps_altitude, color_space, software, artist, copyright) = self.parse_exif_data(&exif_data, path, media_type).await?;
+        let (
+            width,
+            height,
+            duration,
+            frame_rate,
+            taken_at,
+            orientation,
+            camera_make,
+            camera_model,
+            lens_model,
+            focal_length,
+            aperture,
+            iso,
+            exposure_time,
+            gps_latitude,
+            gps_longitude,
+            gps_altitude,
+            color_space,
+            software,
+            artist,
+            copyright,
+        ) = self.parse_exif_data(&exif_data, path, media_type).await?;
 
         Ok(MediaItem {
             id: Uuid::new_v4(),
             file_path: file_path.to_string(),
             file_name: path.file_name().unwrap().to_string_lossy().to_string(),
-            file_extension: path.extension().unwrap_or_default().to_string_lossy().to_lowercase(),
+            file_extension: path
+                .extension()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_lowercase(),
             file_size,
             mime_type,
             media_type,
@@ -117,13 +151,27 @@ impl MetadataExtractor {
         path: &Path,
         media_type: MediaType,
     ) -> Result<(
-        Option<i32>, Option<i32>, Option<f64>, Option<f64>,
-        Option<DateTime<Utc>>, Option<i32>,
-        Option<String>, Option<String>, Option<String>,
-        Option<f64>, Option<f64>, Option<i32>, Option<String>,
-        Option<f64>, Option<f64>, Option<f64>,
-        Option<String>, Option<String>, Option<String>, Option<String>
-)> {
+        Option<i32>,
+        Option<i32>,
+        Option<f64>,
+        Option<f64>,
+        Option<DateTime<Utc>>,
+        Option<i32>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<f64>,
+        Option<f64>,
+        Option<i32>,
+        Option<String>,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )> {
         let mut width = None;
         let mut height = None;
         let mut duration = None;
@@ -148,56 +196,109 @@ impl MetadataExtractor {
         if let Some(arr) = exif_data.as_array() {
             if let Some(item) = arr.first() {
                 // Image dimensions
-                if let Some(w) = item["ImageWidth"].as_i64().or_else(|| item["Exif:ImageWidth"].as_i64()) {
+                if let Some(w) = item["ImageWidth"]
+                    .as_i64()
+                    .or_else(|| item["Exif:ImageWidth"].as_i64())
+                {
                     width = Some(w as i32);
                 }
-                if let Some(h) = item["ImageHeight"].as_i64().or_else(|| item["Exif:ImageHeight"].as_i64()) {
+                if let Some(h) = item["ImageHeight"]
+                    .as_i64()
+                    .or_else(|| item["Exif:ImageHeight"].as_i64())
+                {
                     height = Some(h as i32);
                 }
 
                 // Orientation
-                if let Some(o) = item["Orientation"].as_i64().or_else(|| item["Exif:Orientation"].as_i64()) {
+                if let Some(o) = item["Orientation"]
+                    .as_i64()
+                    .or_else(|| item["Exif:Orientation"].as_i64())
+                {
                     orientation = Some(o as i32);
                 }
 
                 // Camera info
-                camera_make = item["Make"].as_str().or_else(|| item["Exif:Make"].as_str()).map(|s| s.to_string());
-                camera_model = item["Model"].as_str().or_else(|| item["Exif:Model"].as_str()).map(|s| s.to_string());
-                lens_model = item["LensModel"].as_str().or_else(|| item["Exif:LensModel"].as_str()).map(|s| s.to_string());
+                camera_make = item["Make"]
+                    .as_str()
+                    .or_else(|| item["Exif:Make"].as_str())
+                    .map(|s| s.to_string());
+                camera_model = item["Model"]
+                    .as_str()
+                    .or_else(|| item["Exif:Model"].as_str())
+                    .map(|s| s.to_string());
+                lens_model = item["LensModel"]
+                    .as_str()
+                    .or_else(|| item["Exif:LensModel"].as_str())
+                    .map(|s| s.to_string());
 
                 // Focal length
-                focal_length = item["FocalLength"].as_f64().or_else(|| item["Exif:FocalLength"].as_f64());
+                focal_length = item["FocalLength"]
+                    .as_f64()
+                    .or_else(|| item["Exif:FocalLength"].as_f64());
 
                 // Aperture
-                aperture = item["Aperture"].as_f64().or_else(|| item["Exif:Aperture"].as_f64())
-                    .or_else(|| item["FNumber"].as_f64().or_else(|| item["Exif:FNumber"].as_f64()));
+                aperture = item["Aperture"]
+                    .as_f64()
+                    .or_else(|| item["Exif:Aperture"].as_f64())
+                    .or_else(|| {
+                        item["FNumber"]
+                            .as_f64()
+                            .or_else(|| item["Exif:FNumber"].as_f64())
+                    });
 
                 // ISO
-                iso = item["ISO"].as_i64().or_else(|| item["Exif:ISO"].as_i64()).map(|i| i as i32);
+                iso = item["ISO"]
+                    .as_i64()
+                    .or_else(|| item["Exif:ISO"].as_i64())
+                    .map(|i| i as i32);
 
                 // Exposure time
-                exposure_time = item["ExposureTime"].as_str().or_else(|| item["Exif:ExposureTime"].as_str()).map(|s| s.to_string());
+                exposure_time = item["ExposureTime"]
+                    .as_str()
+                    .or_else(|| item["Exif:ExposureTime"].as_str())
+                    .map(|s| s.to_string());
 
                 // GPS
-                gps_latitude = item["GPSLatitude"].as_f64().or_else(|| item["Exif:GPSLatitude"].as_f64());
-                gps_longitude = item["GPSLongitude"].as_f64().or_else(|| item["Exif:GPSLongitude"].as_f64());
-                gps_altitude = item["GPSAltitude"].as_f64().or_else(|| item["Exif:GPSAltitude"].as_f64());
+                gps_latitude = item["GPSLatitude"]
+                    .as_f64()
+                    .or_else(|| item["Exif:GPSLatitude"].as_f64());
+                gps_longitude = item["GPSLongitude"]
+                    .as_f64()
+                    .or_else(|| item["Exif:GPSLongitude"].as_f64());
+                gps_altitude = item["GPSAltitude"]
+                    .as_f64()
+                    .or_else(|| item["Exif:GPSAltitude"].as_f64());
 
                 // Color space
-                color_space = item["ColorSpace"].as_str().or_else(|| item["Exif:ColorSpace"].as_str()).map(|s| s.to_string());
+                color_space = item["ColorSpace"]
+                    .as_str()
+                    .or_else(|| item["Exif:ColorSpace"].as_str())
+                    .map(|s| s.to_string());
 
                 // Software
-                software = item["Software"].as_str().or_else(|| item["Exif:Software"].as_str()).map(|s| s.to_string());
+                software = item["Software"]
+                    .as_str()
+                    .or_else(|| item["Exif:Software"].as_str())
+                    .map(|s| s.to_string());
 
                 // Artist
-                artist = item["Artist"].as_str().or_else(|| item["Exif:Artist"].as_str()).map(|s| s.to_string());
+                artist = item["Artist"]
+                    .as_str()
+                    .or_else(|| item["Exif:Artist"].as_str())
+                    .map(|s| s.to_string());
 
                 // Copyright
-                copyright = item["Copyright"].as_str().or_else(|| item["Exif:Copyright"].as_str()).map(|s| s.to_string());
+                copyright = item["Copyright"]
+                    .as_str()
+                    .or_else(|| item["Exif:Copyright"].as_str())
+                    .map(|s| s.to_string());
 
                 // Date/time
                 for field in ["DateTimeOriginal", "CreateDate", "ModifyDate", "DateTime"] {
-                    if let Some(date_str) = item[field].as_str().or_else(|| item[&format!("Exif:{}", field)].as_str()) {
+                    if let Some(date_str) = item[field]
+                        .as_str()
+                        .or_else(|| item[&format!("Exif:{}", field)].as_str())
+                    {
                         if let Ok(dt) = Self::parse_exif_date(date_str) {
                             taken_at = Some(dt);
                             break;
@@ -207,8 +308,12 @@ impl MetadataExtractor {
 
                 // Video-specific
                 if media_type == MediaType::Video {
-                    duration = item["Duration"].as_f64().or_else(|| item["QuickTime:Duration"].as_f64());
-                    frame_rate = item["VideoFrameRate"].as_f64().or_else(|| item["QuickTime:VideoFrameRate"].as_f64());
+                    duration = item["Duration"]
+                        .as_f64()
+                        .or_else(|| item["QuickTime:Duration"].as_f64());
+                    frame_rate = item["VideoFrameRate"]
+                        .as_f64()
+                        .or_else(|| item["QuickTime:VideoFrameRate"].as_f64());
                 }
             }
         }
@@ -223,14 +328,19 @@ impl MetadataExtractor {
         }
 
         // Fallback to ffprobe for videos
-        if media_type == MediaType::Video && (width.is_none() || height.is_none() || duration.is_none()) {
+        if media_type == MediaType::Video
+            && (width.is_none() || height.is_none() || duration.is_none())
+        {
             let ffprobe_path = crate::scanner::Scanner::get_ffprobe_path();
             if let Ok(output) = tokio::process::Command::new(&ffprobe_path)
                 .args([
-                    "-v", "quiet",
-                    "-print_format", "json",
+                    "-v",
+                    "quiet",
+                    "-print_format",
+                    "json",
                     "-show_streams",
-                    "-select_streams", "v:0",
+                    "-select_streams",
+                    "v:0",
                     path.to_str().unwrap(),
                 ])
                 .output()
@@ -241,27 +351,49 @@ impl MetadataExtractor {
                     if let Some(stream) = info["streams"].get(0) {
                         width = stream["width"].as_i64().map(|w| w as i32).or(width);
                         height = stream["height"].as_i64().map(|h| h as i32).or(height);
-                        duration = stream["duration"].as_str().and_then(|d| d.parse().ok()).or(duration);
-                        frame_rate = stream["r_frame_rate"].as_str().and_then(|f| {
-                            let parts: Vec<&str> = f.split('/').collect();
-                            if parts.len() == 2 {
-                                let num: f64 = parts[0].parse().ok()?;
-                                let den: f64 = parts[1].parse().ok()?;
-                                if den != 0.0 { Some(num / den) } else { None }
-                            } else { None }
-                        }).or(frame_rate);
+                        duration = stream["duration"]
+                            .as_str()
+                            .and_then(|d| d.parse().ok())
+                            .or(duration);
+                        frame_rate = stream["r_frame_rate"]
+                            .as_str()
+                            .and_then(|f| {
+                                let parts: Vec<&str> = f.split('/').collect();
+                                if parts.len() == 2 {
+                                    let num: f64 = parts[0].parse().ok()?;
+                                    let den: f64 = parts[1].parse().ok()?;
+                                    if den != 0.0 { Some(num / den) } else { None }
+                                } else {
+                                    None
+                                }
+                            })
+                            .or(frame_rate);
                     }
                 }
             }
         }
 
         Ok((
-            width, height, duration, frame_rate,
-            taken_at, orientation,
-            camera_make, camera_model, lens_model,
-            focal_length, aperture, iso, exposure_time,
-            gps_latitude, gps_longitude, gps_altitude,
-            color_space, software, artist, copyright
+            width,
+            height,
+            duration,
+            frame_rate,
+            taken_at,
+            orientation,
+            camera_make,
+            camera_model,
+            lens_model,
+            focal_length,
+            aperture,
+            iso,
+            exposure_time,
+            gps_latitude,
+            gps_longitude,
+            gps_altitude,
+            color_space,
+            software,
+            artist,
+            copyright,
         ))
     }
 
@@ -287,28 +419,104 @@ impl MetadataExtractor {
             return Ok(dt.with_timezone(&Utc));
         }
 
-        Err(AppError::Metadata(format!("Failed to parse date: {}", date_str)))
+        Err(AppError::Metadata(format!(
+            "Failed to parse date: {}",
+            date_str
+        )))
     }
 
     fn determine_media_type(path: &Path) -> MediaType {
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             let ext = ext.to_lowercase();
-            if matches!(ext.as_str(),
-                "jpg" | "jpeg" | "png" | "heic" | "heif" | "tiff" | "tif" |
-                "webp" | "bmp" | "gif" | "avif" | "jxl" | "raw" | "cr2" |
-                "cr3" | "nef" | "nrw" | "arw" | "rw2" | "orf" | "raf" |
-                "dng" | "pef" | "srw" | "x3f" | "3fr" | "fff" | "dcr" |
-                "kdc" | "mdc" | "mef" | "mos" | "mrw" | "raw" | "rwl" |
-                "rwz" | "sr2" | "bay" | "cap" | "cxi" | "drf" | "eip" |
-                "erf" | "fff" | "gpr" | "iiq" | "k25" | "kdc" | "mdc"
+            if matches!(
+                ext.as_str(),
+                "jpg"
+                    | "jpeg"
+                    | "png"
+                    | "heic"
+                    | "heif"
+                    | "tiff"
+                    | "tif"
+                    | "webp"
+                    | "bmp"
+                    | "gif"
+                    | "avif"
+                    | "jxl"
+                    | "raw"
+                    | "cr2"
+                    | "cr3"
+                    | "nef"
+                    | "nrw"
+                    | "arw"
+                    | "rw2"
+                    | "orf"
+                    | "raf"
+                    | "dng"
+                    | "pef"
+                    | "srw"
+                    | "x3f"
+                    | "3fr"
+                    | "fff"
+                    | "dcr"
+                    | "kdc"
+                    | "mdc"
+                    | "mef"
+                    | "mos"
+                    | "mrw"
+                    | "raw"
+                    | "rwl"
+                    | "rwz"
+                    | "sr2"
+                    | "bay"
+                    | "cap"
+                    | "cxi"
+                    | "drf"
+                    | "eip"
+                    | "erf"
+                    | "fff"
+                    | "gpr"
+                    | "iiq"
+                    | "k25"
+                    | "kdc"
+                    | "mdc"
             ) {
                 MediaType::Image
-            } else if matches!(ext.as_str(),
-                "mp4" | "mov" | "avi" | "mkv" | "m4v" | "webm" | "flv" |
-                "wmv" | "mts" | "m2ts" | "ts" | "vob" | "ogv" | "3gp" |
-                "3g2" | "mxf" | "r3d" | "braw" | "cine" | "rm" | "rmvb" |
-                "divx" | "asf" | "amv" | "mjpeg" | "f4v" | "f4p" | "f4a" |
-                "f4b" | "mod" | "tod" | "dv" | "dvr-ms" | "wtv"
+            } else if matches!(
+                ext.as_str(),
+                "mp4"
+                    | "mov"
+                    | "avi"
+                    | "mkv"
+                    | "m4v"
+                    | "webm"
+                    | "flv"
+                    | "wmv"
+                    | "mts"
+                    | "m2ts"
+                    | "ts"
+                    | "vob"
+                    | "ogv"
+                    | "3gp"
+                    | "3g2"
+                    | "mxf"
+                    | "r3d"
+                    | "braw"
+                    | "cine"
+                    | "rm"
+                    | "rmvb"
+                    | "divx"
+                    | "asf"
+                    | "amv"
+                    | "mjpeg"
+                    | "f4v"
+                    | "f4p"
+                    | "f4a"
+                    | "f4b"
+                    | "mod"
+                    | "tod"
+                    | "dv"
+                    | "dvr-ms"
+                    | "wtv"
             ) {
                 MediaType::Video
             } else {
@@ -336,7 +544,8 @@ impl MetadataExtractor {
                 "mkv" => "video/x-matroska",
                 "webm" => "video/webm",
                 _ => "application/octet-stream",
-            }.to_string()
+            }
+            .to_string()
         } else {
             "application/octet-stream".to_string()
         }
@@ -375,4 +584,3 @@ impl MetadataExtractor {
         Ok(format!("{:016x}", hash))
     }
 }
-

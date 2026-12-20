@@ -4,18 +4,17 @@ import { getMediaItems } from '@/lib/tauri'
 import { MediaGrid } from '@/components/media/MediaGrid'
 import { useMediaStore } from '@/stores/useMediaStore'
 import { Loader2, Video, Filter } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { SearchFilters, MediaType } from '@/lib/tauri'
+import { SearchFilters } from '@/lib/tauri'
 
 export function Videos() {
-  const { filters, setFilters, setLoading, setError, setTotalCount, setHasMore, items, appendItems } = useMediaStore()
+  const { filters, setFilters, setLoading, setError, setTotalCount, setHasMore, hasMore: hasNextPage, items, appendItems } = useMediaStore()
 
   const videoFilters: SearchFilters = {
     ...filters,
-    media_types: [MediaType.Video],
+    media_types: ['video'],
   }
 
-  const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useQuery({
+  const { data, isLoading, isFetching, error } = useQuery({
     queryKey: ['media', 'videos', videoFilters],
     queryFn: async () => {
       setLoading(true)
@@ -44,8 +43,8 @@ export function Videos() {
   }, [data, videoFilters.offset, appendItems, setTotalCount, setHasMore])
 
   const handleLoadMore = () => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage()
+    if (hasNextPage && !isFetching) {
+      setFilters({ ...filters, offset: (filters.offset ?? 0) + (filters.limit ?? 100) })
     }
   }
 
@@ -79,8 +78,8 @@ export function Videos() {
 
         {hasNextPage && (
           <div className="flex justify-center p-4">
-            <button onClick={handleLoadMore} disabled={isFetchingNextPage} className="btn-secondary">
-              {isFetchingNextPage ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Load More'}
+            <button onClick={handleLoadMore} disabled={isFetching} className="btn-secondary">
+              {isFetching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Load More'}
             </button>
           </div>
         )}

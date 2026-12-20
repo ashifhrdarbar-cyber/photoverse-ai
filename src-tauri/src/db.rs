@@ -1,15 +1,15 @@
-use sqlx::{SqlitePool, Row, Sqlite, Transaction};
+use crate::error::{AppError, Result};
+use crate::models::*;
+use chrono::{DateTime, Utc};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
+use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 use std::path::PathBuf;
 use std::str::FromStr;
-use tauri::Manager;
-use chrono::{DateTime, Utc};
-use uuid::Uuid;
-use crate::models::*;
-use crate::error::{AppError, Result};
 use std::sync::Arc;
+use tauri::Manager;
 use tokio::sync::RwLock;
-use tracing::{info, warn, error, debug};
+use tracing::{debug, error, info, warn};
+use uuid::Uuid;
 
 pub struct Database {
     pool: SqlitePool,
@@ -71,43 +71,288 @@ impl Database {
         // Insert default categories
         let categories = vec![
             // People categories
-            (Uuid::new_v4(), "family", "Family", CategoryType::People, Some("users".to_string()), Some("#FF6B6B".to_string()), 1),
-            (Uuid::new_v4(), "friends", "Friends", CategoryType::People, Some("users".to_string()), Some("#4ECDC4".to_string()), 2),
-            (Uuid::new_v4(), "children", "Children", CategoryType::People, Some("user".to_string()), Some("#FFD93D".to_string()), 3),
-            (Uuid::new_v4(), "groups", "Groups", CategoryType::People, Some("users".to_string()), Some("#6BCB77".to_string()), 4),
-
+            (
+                Uuid::new_v4(),
+                "family",
+                "Family",
+                CategoryType::People,
+                Some("users".to_string()),
+                Some("#FF6B6B".to_string()),
+                1,
+            ),
+            (
+                Uuid::new_v4(),
+                "friends",
+                "Friends",
+                CategoryType::People,
+                Some("users".to_string()),
+                Some("#4ECDC4".to_string()),
+                2,
+            ),
+            (
+                Uuid::new_v4(),
+                "children",
+                "Children",
+                CategoryType::People,
+                Some("user".to_string()),
+                Some("#FFD93D".to_string()),
+                3,
+            ),
+            (
+                Uuid::new_v4(),
+                "groups",
+                "Groups",
+                CategoryType::People,
+                Some("users".to_string()),
+                Some("#6BCB77".to_string()),
+                4,
+            ),
             // Place categories
-            (Uuid::new_v4(), "beach", "Beaches", CategoryType::Place, Some("waves".to_string()), Some("#00B4D8".to_string()), 10),
-            (Uuid::new_v4(), "mountain", "Mountains", CategoryType::Place, Some("mountain".to_string()), Some("#2D6A4F".to_string()), 11),
-            (Uuid::new_v4(), "city", "Cities", CategoryType::Place, Some("building-2".to_string()), Some("#4361EE".to_string()), 12),
-            (Uuid::new_v4(), "park", "Parks", CategoryType::Place, Some("trees".to_string()), Some("#40916C".to_string()), 13),
-            (Uuid::new_v4(), "restaurant", "Restaurants", CategoryType::Place, Some("utensils-crossed".to_string()), Some("#F77F00".to_string()), 14),
-            (Uuid::new_v4(), "hotel", "Hotels", CategoryType::Place, Some("bed".to_string()), Some("#7209B7".to_string()), 15),
-            (Uuid::new_v4(), "airport", "Airports", CategoryType::Place, Some("plane".to_string()), Some("#560BAD".to_string()), 16),
-            (Uuid::new_v4(), "tourist_attraction", "Tourist Attractions", CategoryType::Place, Some("landmark".to_string()), Some("#B5179E".to_string()), 17),
-
+            (
+                Uuid::new_v4(),
+                "beach",
+                "Beaches",
+                CategoryType::Place,
+                Some("waves".to_string()),
+                Some("#00B4D8".to_string()),
+                10,
+            ),
+            (
+                Uuid::new_v4(),
+                "mountain",
+                "Mountains",
+                CategoryType::Place,
+                Some("mountain".to_string()),
+                Some("#2D6A4F".to_string()),
+                11,
+            ),
+            (
+                Uuid::new_v4(),
+                "city",
+                "Cities",
+                CategoryType::Place,
+                Some("building-2".to_string()),
+                Some("#4361EE".to_string()),
+                12,
+            ),
+            (
+                Uuid::new_v4(),
+                "park",
+                "Parks",
+                CategoryType::Place,
+                Some("trees".to_string()),
+                Some("#40916C".to_string()),
+                13,
+            ),
+            (
+                Uuid::new_v4(),
+                "restaurant",
+                "Restaurants",
+                CategoryType::Place,
+                Some("utensils-crossed".to_string()),
+                Some("#F77F00".to_string()),
+                14,
+            ),
+            (
+                Uuid::new_v4(),
+                "hotel",
+                "Hotels",
+                CategoryType::Place,
+                Some("bed".to_string()),
+                Some("#7209B7".to_string()),
+                15,
+            ),
+            (
+                Uuid::new_v4(),
+                "airport",
+                "Airports",
+                CategoryType::Place,
+                Some("plane".to_string()),
+                Some("#560BAD".to_string()),
+                16,
+            ),
+            (
+                Uuid::new_v4(),
+                "tourist_attraction",
+                "Tourist Attractions",
+                CategoryType::Place,
+                Some("landmark".to_string()),
+                Some("#B5179E".to_string()),
+                17,
+            ),
             // Subject categories
-            (Uuid::new_v4(), "animals", "Animals", CategoryType::Subject, Some("paw-print".to_string()), Some("#8D99AE".to_string()), 20),
-            (Uuid::new_v4(), "dogs", "Dogs", CategoryType::Subject, Some("dog".to_string()), Some("#A8D5BA".to_string()), 21),
-            (Uuid::new_v4(), "cats", "Cats", CategoryType::Subject, Some("cat".to_string()), Some("#FFB4A2".to_string()), 22),
-            (Uuid::new_v4(), "cars", "Cars", CategoryType::Subject, Some("car".to_string()), Some("#E9C46A".to_string()), 23),
-            (Uuid::new_v4(), "buildings", "Buildings", CategoryType::Subject, Some("building".to_string()), Some("#6A994E".to_string()), 24),
-            (Uuid::new_v4(), "flowers", "Flowers", CategoryType::Subject, Some("flower-2".to_string()), Some("#F94144".to_string()), 25),
-            (Uuid::new_v4(), "food", "Food", CategoryType::Subject, Some("cookie".to_string()), Some("#F3722C".to_string()), 26),
-            (Uuid::new_v4(), "nature", "Nature", CategoryType::Subject, Some("leaf".to_string()), Some("#277DA1".to_string()), 27),
-            (Uuid::new_v4(), "sports", "Sports", CategoryType::Subject, Some("trophy".to_string()), Some("#F9844A".to_string()), 28),
-            (Uuid::new_v4(), "documents", "Documents", CategoryType::Subject, Some("file-text".to_string()), Some("#43AA8B".to_string()), 29),
-            (Uuid::new_v4(), "artwork", "Artwork", CategoryType::Subject, Some("palette".to_string()), Some("#577590".to_string()), 30),
-
+            (
+                Uuid::new_v4(),
+                "animals",
+                "Animals",
+                CategoryType::Subject,
+                Some("paw-print".to_string()),
+                Some("#8D99AE".to_string()),
+                20,
+            ),
+            (
+                Uuid::new_v4(),
+                "dogs",
+                "Dogs",
+                CategoryType::Subject,
+                Some("dog".to_string()),
+                Some("#A8D5BA".to_string()),
+                21,
+            ),
+            (
+                Uuid::new_v4(),
+                "cats",
+                "Cats",
+                CategoryType::Subject,
+                Some("cat".to_string()),
+                Some("#FFB4A2".to_string()),
+                22,
+            ),
+            (
+                Uuid::new_v4(),
+                "cars",
+                "Cars",
+                CategoryType::Subject,
+                Some("car".to_string()),
+                Some("#E9C46A".to_string()),
+                23,
+            ),
+            (
+                Uuid::new_v4(),
+                "buildings",
+                "Buildings",
+                CategoryType::Subject,
+                Some("building".to_string()),
+                Some("#6A994E".to_string()),
+                24,
+            ),
+            (
+                Uuid::new_v4(),
+                "flowers",
+                "Flowers",
+                CategoryType::Subject,
+                Some("flower-2".to_string()),
+                Some("#F94144".to_string()),
+                25,
+            ),
+            (
+                Uuid::new_v4(),
+                "food",
+                "Food",
+                CategoryType::Subject,
+                Some("cookie".to_string()),
+                Some("#F3722C".to_string()),
+                26,
+            ),
+            (
+                Uuid::new_v4(),
+                "nature",
+                "Nature",
+                CategoryType::Subject,
+                Some("leaf".to_string()),
+                Some("#277DA1".to_string()),
+                27,
+            ),
+            (
+                Uuid::new_v4(),
+                "sports",
+                "Sports",
+                CategoryType::Subject,
+                Some("trophy".to_string()),
+                Some("#F9844A".to_string()),
+                28,
+            ),
+            (
+                Uuid::new_v4(),
+                "documents",
+                "Documents",
+                CategoryType::Subject,
+                Some("file-text".to_string()),
+                Some("#43AA8B".to_string()),
+                29,
+            ),
+            (
+                Uuid::new_v4(),
+                "artwork",
+                "Artwork",
+                CategoryType::Subject,
+                Some("palette".to_string()),
+                Some("#577590".to_string()),
+                30,
+            ),
             // Event categories
-            (Uuid::new_v4(), "wedding", "Weddings", CategoryType::Event, Some("heart".to_string()), Some("#E85D75".to_string()), 40),
-            (Uuid::new_v4(), "birthday", "Birthdays", CategoryType::Event, Some("gift".to_string()), Some("#EAE2B7".to_string()), 41),
-            (Uuid::new_v4(), "holiday", "Holidays", CategoryType::Event, Some("star".to_string()), Some("#F8F9FA".to_string()), 42),
-            (Uuid::new_v4(), "vacation", "Vacations", CategoryType::Event, Some("sun".to_string()), Some("#D8E2DC".to_string()), 43),
-            (Uuid::new_v4(), "graduation", "Graduations", CategoryType::Event, Some("graduation-cap".to_string()), Some("#F1FAEE".to_string()), 44),
-            (Uuid::new_v4(), "party", "Parties", CategoryType::Event, Some("music".to_string()), Some("#A8DADC".to_string()), 45),
-            (Uuid::new_v4(), "family_gathering", "Family Gatherings", CategoryType::Event, Some("users".to_string()), Some("#457B9D".to_string()), 46),
-            (Uuid::new_v4(), "business_event", "Business Events", CategoryType::Event, Some("briefcase".to_string()), Some("#1D3557".to_string()), 47),
+            (
+                Uuid::new_v4(),
+                "wedding",
+                "Weddings",
+                CategoryType::Event,
+                Some("heart".to_string()),
+                Some("#E85D75".to_string()),
+                40,
+            ),
+            (
+                Uuid::new_v4(),
+                "birthday",
+                "Birthdays",
+                CategoryType::Event,
+                Some("gift".to_string()),
+                Some("#EAE2B7".to_string()),
+                41,
+            ),
+            (
+                Uuid::new_v4(),
+                "holiday",
+                "Holidays",
+                CategoryType::Event,
+                Some("star".to_string()),
+                Some("#F8F9FA".to_string()),
+                42,
+            ),
+            (
+                Uuid::new_v4(),
+                "vacation",
+                "Vacations",
+                CategoryType::Event,
+                Some("sun".to_string()),
+                Some("#D8E2DC".to_string()),
+                43,
+            ),
+            (
+                Uuid::new_v4(),
+                "graduation",
+                "Graduations",
+                CategoryType::Event,
+                Some("graduation-cap".to_string()),
+                Some("#F1FAEE".to_string()),
+                44,
+            ),
+            (
+                Uuid::new_v4(),
+                "party",
+                "Parties",
+                CategoryType::Event,
+                Some("music".to_string()),
+                Some("#A8DADC".to_string()),
+                45,
+            ),
+            (
+                Uuid::new_v4(),
+                "family_gathering",
+                "Family Gatherings",
+                CategoryType::Event,
+                Some("users".to_string()),
+                Some("#457B9D".to_string()),
+                46,
+            ),
+            (
+                Uuid::new_v4(),
+                "business_event",
+                "Business Events",
+                CategoryType::Event,
+                Some("briefcase".to_string()),
+                Some("#1D3557".to_string()),
+                47,
+            ),
         ];
 
         for (id, name, display_name, cat_type, icon, color, sort_order) in categories {
@@ -131,17 +376,83 @@ impl Database {
 
         // Insert default system albums
         let system_albums = vec![
-            (Uuid::new_v4(), "All Photos", "All photos in your library", AlbumType::Manual, 0),
-            (Uuid::new_v4(), "Videos", "All videos in your library", AlbumType::Manual, 1),
-            (Uuid::new_v4(), "Favorites", "Your favorite photos and videos", AlbumType::Favorite, 2),
-            (Uuid::new_v4(), "Recently Added", "Photos and videos added recently", AlbumType::Date, 3),
-            (Uuid::new_v4(), "Screenshots", "Screenshot images", AlbumType::Manual, 4),
-            (Uuid::new_v4(), "RAW Photos", "RAW format photographs", AlbumType::Manual, 5),
-            (Uuid::new_v4(), "Panoramas", "Panoramic photographs", AlbumType::Manual, 6),
-            (Uuid::new_v4(), "Portraits", "Portrait photographs", AlbumType::Manual, 7),
-            (Uuid::new_v4(), "Burst Photos", "Burst mode photographs", AlbumType::Manual, 8),
-            (Uuid::new_v4(), "Edited Photos", "Edited photographs", AlbumType::Manual, 9),
-            (Uuid::new_v4(), "Hidden", "Hidden photos and videos", AlbumType::Manual, 10),
+            (
+                Uuid::new_v4(),
+                "All Photos",
+                "All photos in your library",
+                AlbumType::Manual,
+                0,
+            ),
+            (
+                Uuid::new_v4(),
+                "Videos",
+                "All videos in your library",
+                AlbumType::Manual,
+                1,
+            ),
+            (
+                Uuid::new_v4(),
+                "Favorites",
+                "Your favorite photos and videos",
+                AlbumType::Favorite,
+                2,
+            ),
+            (
+                Uuid::new_v4(),
+                "Recently Added",
+                "Photos and videos added recently",
+                AlbumType::Date,
+                3,
+            ),
+            (
+                Uuid::new_v4(),
+                "Screenshots",
+                "Screenshot images",
+                AlbumType::Manual,
+                4,
+            ),
+            (
+                Uuid::new_v4(),
+                "RAW Photos",
+                "RAW format photographs",
+                AlbumType::Manual,
+                5,
+            ),
+            (
+                Uuid::new_v4(),
+                "Panoramas",
+                "Panoramic photographs",
+                AlbumType::Manual,
+                6,
+            ),
+            (
+                Uuid::new_v4(),
+                "Portraits",
+                "Portrait photographs",
+                AlbumType::Manual,
+                7,
+            ),
+            (
+                Uuid::new_v4(),
+                "Burst Photos",
+                "Burst mode photographs",
+                AlbumType::Manual,
+                8,
+            ),
+            (
+                Uuid::new_v4(),
+                "Edited Photos",
+                "Edited photographs",
+                AlbumType::Manual,
+                9,
+            ),
+            (
+                Uuid::new_v4(),
+                "Hidden",
+                "Hidden photos and videos",
+                AlbumType::Manual,
+                10,
+            ),
         ];
 
         for (id, name, description, album_type, sort_order) in system_albums {
@@ -164,30 +475,145 @@ impl Database {
 
         // Insert default settings
         let settings = vec![
-            ("library.scan_on_startup", "true", "general", "Automatically scan for new media on startup"),
-            ("library.auto_scan_interval", "3600", "general", "Auto scan interval in seconds (0 to disable)"),
-            ("library.generate_thumbnails", "true", "general", "Generate thumbnails for media"),
-            ("library.thumbnail_size", "256", "general", "Thumbnail size in pixels"),
-            ("library.preview_size", "1920", "general", "Preview size in pixels"),
-            ("library.watch_folders", "true", "general", "Watch folders for changes"),
-            ("ai.face_recognition_enabled", "true", "ai", "Enable face detection and recognition"),
-            ("ai.face_min_confidence", "0.6", "ai", "Minimum confidence for face recognition"),
-            ("ai.auto_categorize", "true", "ai", "Automatically categorize media"),
-            ("ai.categorize_confidence", "0.7", "ai", "Minimum confidence for auto-categorization"),
-            ("ai.use_gpu", "true", "ai", "Use GPU acceleration for AI inference"),
-            ("performance.max_concurrent_scans", "2", "performance", "Maximum concurrent drive scans"),
-            ("performance.max_concurrent_ai", "1", "performance", "Maximum concurrent AI tasks"),
-            ("performance.thumbnail_cache_size", "10000", "performance", "Maximum thumbnails to keep in memory"),
-            ("ui.theme", "system", "ui", "UI theme: light, dark, or system"),
-            ("ui.grid_size", "medium", "ui", "Grid thumbnail size: small, medium, large"),
+            (
+                "library.scan_on_startup",
+                "true",
+                "general",
+                "Automatically scan for new media on startup",
+            ),
+            (
+                "library.auto_scan_interval",
+                "3600",
+                "general",
+                "Auto scan interval in seconds (0 to disable)",
+            ),
+            (
+                "library.generate_thumbnails",
+                "true",
+                "general",
+                "Generate thumbnails for media",
+            ),
+            (
+                "library.thumbnail_size",
+                "256",
+                "general",
+                "Thumbnail size in pixels",
+            ),
+            (
+                "library.preview_size",
+                "1920",
+                "general",
+                "Preview size in pixels",
+            ),
+            (
+                "library.watch_folders",
+                "true",
+                "general",
+                "Watch folders for changes",
+            ),
+            (
+                "ai.face_recognition_enabled",
+                "true",
+                "ai",
+                "Enable face detection and recognition",
+            ),
+            (
+                "ai.face_min_confidence",
+                "0.6",
+                "ai",
+                "Minimum confidence for face recognition",
+            ),
+            (
+                "ai.auto_categorize",
+                "true",
+                "ai",
+                "Automatically categorize media",
+            ),
+            (
+                "ai.categorize_confidence",
+                "0.7",
+                "ai",
+                "Minimum confidence for auto-categorization",
+            ),
+            (
+                "ai.use_gpu",
+                "true",
+                "ai",
+                "Use GPU acceleration for AI inference",
+            ),
+            (
+                "performance.max_concurrent_scans",
+                "2",
+                "performance",
+                "Maximum concurrent drive scans",
+            ),
+            (
+                "performance.max_concurrent_ai",
+                "1",
+                "performance",
+                "Maximum concurrent AI tasks",
+            ),
+            (
+                "performance.thumbnail_cache_size",
+                "10000",
+                "performance",
+                "Maximum thumbnails to keep in memory",
+            ),
+            (
+                "ui.theme",
+                "system",
+                "ui",
+                "UI theme: light, dark, or system",
+            ),
+            (
+                "ui.grid_size",
+                "medium",
+                "ui",
+                "Grid thumbnail size: small, medium, large",
+            ),
             ("ui.show_hidden", "false", "ui", "Show hidden media"),
-            ("ui.group_by_date", "true", "ui", "Group media by date in library view"),
-            ("privacy.store_face_embeddings", "true", "privacy", "Store face embeddings locally"),
-            ("privacy.allow_cloud_ai", "false", "privacy", "Allow cloud AI processing (requires consent)"),
-            ("advanced.exiftool_path", "", "advanced", "Custom path to exiftool executable"),
-            ("advanced.ffmpeg_path", "", "advanced", "Custom path to ffmpeg executable"),
-            ("advanced.database_backup_interval", "86400", "advanced", "Database backup interval in seconds"),
-            ("advanced.max_log_size", "10485760", "advanced", "Maximum log file size in bytes"),
+            (
+                "ui.group_by_date",
+                "true",
+                "ui",
+                "Group media by date in library view",
+            ),
+            (
+                "privacy.store_face_embeddings",
+                "true",
+                "privacy",
+                "Store face embeddings locally",
+            ),
+            (
+                "privacy.allow_cloud_ai",
+                "false",
+                "privacy",
+                "Allow cloud AI processing (requires consent)",
+            ),
+            (
+                "advanced.exiftool_path",
+                "",
+                "advanced",
+                "Custom path to exiftool executable",
+            ),
+            (
+                "advanced.ffmpeg_path",
+                "",
+                "advanced",
+                "Custom path to ffmpeg executable",
+            ),
+            (
+                "advanced.database_backup_interval",
+                "86400",
+                "advanced",
+                "Database backup interval in seconds",
+            ),
+            (
+                "advanced.max_log_size",
+                "10485760",
+                "advanced",
+                "Maximum log file size in bytes",
+            ),
         ];
 
         for (key, value, category, description) in settings {
@@ -217,9 +643,7 @@ impl Database {
         limit: Option<i32>,
         offset: Option<i32>,
     ) -> Result<Vec<MediaItem>> {
-        let mut query = String::from(
-            "SELECT * FROM media_items WHERE 1=1"
-        );
+        let mut query = String::from("SELECT * FROM media_items WHERE 1=1");
 
         if let Some(f) = &filters {
             if let Some(media_types) = &f.media_types {
@@ -246,12 +670,21 @@ impl Database {
                 query.push_str(&format!(" AND rating >= {}", min_rating));
             }
             if let Some(is_offline) = f.is_offline {
-                query.push_str(&format!(" AND is_offline = {}", if is_offline { 1 } else { 0 }));
+                query.push_str(&format!(
+                    " AND is_offline = {}",
+                    if is_offline { 1 } else { 0 }
+                ));
             }
         }
 
-        let sort_by = filters.as_ref().and_then(|f| f.sort_by).unwrap_or(SortBy::DateTaken);
-        let sort_order = filters.as_ref().and_then(|f| f.sort_order).unwrap_or(SortOrder::Desc);
+        let sort_by = filters
+            .as_ref()
+            .and_then(|f| f.sort_by)
+            .unwrap_or(SortBy::DateTaken);
+        let sort_order = filters
+            .as_ref()
+            .and_then(|f| f.sort_order)
+            .unwrap_or(SortOrder::Desc);
 
         let order_column = match sort_by {
             SortBy::DateTaken => "taken_at",
@@ -280,12 +713,10 @@ impl Database {
     }
 
     pub async fn get_media_item(&self, id: Uuid) -> Result<Option<MediaItem>> {
-        let item = sqlx::query_as::<_, MediaItem>(
-            "SELECT * FROM media_items WHERE id = ?"
-        )
-        .bind(id.to_string())
-        .fetch_optional(&self.pool)
-        .await?;
+        let item = sqlx::query_as::<_, MediaItem>("SELECT * FROM media_items WHERE id = ?")
+            .bind(id.to_string())
+            .fetch_optional(&self.pool)
+            .await?;
 
         Ok(item)
     }
@@ -316,9 +747,7 @@ impl Database {
             }
         }
 
-        let count: i64 = sqlx::query_scalar(&query)
-            .fetch_one(&self.pool)
-            .await?;
+        let count: i64 = sqlx::query_scalar(&query).fetch_one(&self.pool).await?;
 
         Ok(count)
     }
@@ -650,7 +1079,12 @@ impl Database {
         Ok(())
     }
 
-    pub async fn add_media_to_album(&self, album_id: Uuid, media_id: Uuid, position: i32) -> Result<()> {
+    pub async fn add_media_to_album(
+        &self,
+        album_id: Uuid,
+        media_id: Uuid,
+        position: i32,
+    ) -> Result<()> {
         sqlx::query(
             "INSERT OR IGNORE INTO album_media (id, album_id, media_id, position, added_at) VALUES (?, ?, ?, ?, ?)"
         )
@@ -810,7 +1244,10 @@ impl Database {
     }
 
     // Category queries
-    pub async fn get_categories(&self, category_type: Option<CategoryType>) -> Result<Vec<Category>> {
+    pub async fn get_categories(
+        &self,
+        category_type: Option<CategoryType>,
+    ) -> Result<Vec<Category>> {
         let mut query = String::from("SELECT * FROM categories WHERE 1=1");
         if let Some(t) = category_type {
             query.push_str(&format!(" AND category_type = {}", t as i32));
@@ -855,10 +1292,11 @@ impl Database {
 
     // Settings
     pub async fn get_setting(&self, key: &str) -> Result<Option<String>> {
-        let value: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
-            .bind(key)
-            .fetch_optional(&self.pool)
-            .await?;
+        let value: Option<String> =
+            sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+                .bind(key)
+                .fetch_optional(&self.pool)
+                .await?;
         Ok(value)
     }
 
@@ -877,25 +1315,55 @@ impl Database {
     }
 
     pub async fn get_all_settings(&self) -> Result<Vec<AppSettings>> {
-        let settings = sqlx::query_as::<_, AppSettings>("SELECT * FROM app_settings ORDER BY category, key")
-            .fetch_all(&self.pool)
-            .await?;
+        let settings =
+            sqlx::query_as::<_, AppSettings>("SELECT * FROM app_settings ORDER BY category, key")
+                .fetch_all(&self.pool)
+                .await?;
         Ok(settings)
     }
 
     // Statistics
     pub async fn get_library_stats(&self) -> Result<LibraryStats> {
-        let total_media: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items").fetch_one(&self.pool).await?;
-        let total_images: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE media_type = 0").fetch_one(&self.pool).await?;
-        let total_videos: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE media_type = 1").fetch_one(&self.pool).await?;
-        let total_size: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(file_size), 0) FROM media_items").fetch_one(&self.pool).await?;
-        let total_people: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM people").fetch_one(&self.pool).await?;
-        let total_albums: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM albums WHERE is_system = 0").fetch_one(&self.pool).await?;
-        let total_categories: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories").fetch_one(&self.pool).await?;
-        let total_duplicates: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM duplicate_members").fetch_one(&self.pool).await?;
-        let offline_media: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE is_offline = 1").fetch_one(&self.pool).await?;
-        let favorite_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE is_favorite = 1").fetch_one(&self.pool).await?;
-        let hidden_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE is_hidden = 1").fetch_one(&self.pool).await?;
+        let total_media: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items")
+            .fetch_one(&self.pool)
+            .await?;
+        let total_images: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE media_type = 0")
+                .fetch_one(&self.pool)
+                .await?;
+        let total_videos: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE media_type = 1")
+                .fetch_one(&self.pool)
+                .await?;
+        let total_size: i64 =
+            sqlx::query_scalar("SELECT COALESCE(SUM(file_size), 0) FROM media_items")
+                .fetch_one(&self.pool)
+                .await?;
+        let total_people: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM people")
+            .fetch_one(&self.pool)
+            .await?;
+        let total_albums: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM albums WHERE is_system = 0")
+                .fetch_one(&self.pool)
+                .await?;
+        let total_categories: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories")
+            .fetch_one(&self.pool)
+            .await?;
+        let total_duplicates: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM duplicate_members")
+            .fetch_one(&self.pool)
+            .await?;
+        let offline_media: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE is_offline = 1")
+                .fetch_one(&self.pool)
+                .await?;
+        let favorite_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE is_favorite = 1")
+                .fetch_one(&self.pool)
+                .await?;
+        let hidden_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE is_hidden = 1")
+                .fetch_one(&self.pool)
+                .await?;
 
         // By year
         let by_year_rows = sqlx::query("SELECT CAST(strftime('%Y', taken_at) AS INTEGER) as year, COUNT(*) as count FROM media_items WHERE taken_at IS NOT NULL GROUP BY year ORDER BY year DESC")
@@ -919,22 +1387,28 @@ impl Database {
         let drives = self.get_drives().await?;
         let mut by_drive = HashMap::new();
         for drive in drives {
-            let media_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE drive_id = ?")
-                .bind(drive.id.to_string())
-                .fetch_one(&self.pool)
-                .await?;
-            let total_size: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(file_size), 0) FROM media_items WHERE drive_id = ?")
-                .bind(drive.id.to_string())
-                .fetch_one(&self.pool)
-                .await?;
-            by_drive.insert(drive.id, DriveStats {
-                drive_id: drive.id,
-                drive_name: drive.name,
-                media_count,
-                total_size,
-                free_space: drive.free_space,
-                is_online: drive.scan_status != ScanStatus::Error,
-            });
+            let media_count: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM media_items WHERE drive_id = ?")
+                    .bind(drive.id.to_string())
+                    .fetch_one(&self.pool)
+                    .await?;
+            let total_size: i64 = sqlx::query_scalar(
+                "SELECT COALESCE(SUM(file_size), 0) FROM media_items WHERE drive_id = ?",
+            )
+            .bind(drive.id.to_string())
+            .fetch_one(&self.pool)
+            .await?;
+            by_drive.insert(
+                drive.id,
+                DriveStats {
+                    drive_id: drive.id,
+                    drive_name: drive.name,
+                    media_count,
+                    total_size,
+                    free_space: drive.free_space,
+                    is_online: drive.scan_status != ScanStatus::Error,
+                },
+            );
         }
 
         Ok(LibraryStats {
@@ -957,17 +1431,21 @@ impl Database {
 
     // Duplicate queries
     pub async fn get_duplicate_groups(&self) -> Result<Vec<DuplicateGroup>> {
-        let groups = sqlx::query_as::<_, DuplicateGroup>("SELECT * FROM duplicate_groups ORDER BY created_at DESC")
-            .fetch_all(&self.pool)
-            .await?;
+        let groups = sqlx::query_as::<_, DuplicateGroup>(
+            "SELECT * FROM duplicate_groups ORDER BY created_at DESC",
+        )
+        .fetch_all(&self.pool)
+        .await?;
         Ok(groups)
     }
 
     pub async fn get_duplicate_members(&self, group_id: Uuid) -> Result<Vec<DuplicateMember>> {
-        let members = sqlx::query_as::<_, DuplicateMember>("SELECT * FROM duplicate_members WHERE group_id = ?")
-            .bind(group_id.to_string())
-            .fetch_all(&self.pool)
-            .await?;
+        let members = sqlx::query_as::<_, DuplicateMember>(
+            "SELECT * FROM duplicate_members WHERE group_id = ?",
+        )
+        .bind(group_id.to_string())
+        .fetch_all(&self.pool)
+        .await?;
         Ok(members)
     }
 

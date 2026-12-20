@@ -141,7 +141,7 @@ export function MediaGrid({
           }
         }}
         role="button"
-        aria-label={`${item.file_name}, ${mediaType}, ${formatFileSize(item.file_size)}, ${item.taken_at ? formatRelativeTime(item.taken_at) : 'Unknown date'}`}
+        aria-label={`${item.file_name}, ${mediaType}, ${formatFileSize(item.file_size ?? 0)}, ${item.taken_at ? formatRelativeTime(item.taken_at) : 'Unknown date'}`}
         aria-selected={isSelected}
       >
         <div className="relative aspect-square overflow-hidden bg-surface-100 dark:bg-surface-800 rounded-lg">
@@ -223,7 +223,7 @@ export function MediaGrid({
             <div className="flex-1 min-w-0">
               <p className="font-medium text-surface-900 dark:text-surface-100 truncate">{item.file_name}</p>
               <p className="text-sm text-surface-500 dark:text-surface-400 truncate">
-                {formatFileSize(item.file_size)} • {formatRelativeTime(item.taken_at || item.created_at)}
+                {formatFileSize(item.file_size ?? 0)} • {item.taken_at || item.created_at ? formatRelativeTime(item.taken_at ?? item.created_at ?? '') : 'Unknown date'}
               </p>
             </div>
             <div className="flex items-center gap-2">

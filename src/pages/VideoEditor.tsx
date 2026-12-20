@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useMediaStore } from '@/stores/useMediaStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { invoke } from '@/lib/tauri'
-import { VideoProject, AspectRatio, ProjectStatus } from '@/lib/tauri'
+import { VideoProject, AspectRatio, getMediaItems } from '@/lib/tauri'
 import { Plus, Trash2, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Settings, Save, X, ChevronLeft, ChevronRight, Scissors, Layers, Music, Type, Image, Loader2 } from 'lucide-react'
 
 interface TimelineClip {
@@ -15,7 +15,7 @@ interface TimelineClip {
   trimStart: number
   trimEnd: number
   track: number
-  type: 'video' | 'audio' | 'text' | 'transition'
+  type: 'video' | 'image' | 'audio' | 'text' | 'transition'
   volume: number
   opacity: number
   textContent?: string
@@ -52,7 +52,7 @@ export function VideoEditor() {
   const navigate = useNavigate()
   const { projectId } = useParams<{ projectId?: string }>()
   const { theme } = useUIStore()
-  const { mediaItems, getMediaItems } = useMediaStore()
+  const { items: mediaItems, setItems } = useMediaStore()
 
   const [project, setProject] = useState<VideoProject | null>(null)
   const [clips, setClips] = useState<TimelineClip[]>([])
@@ -75,7 +75,7 @@ export function VideoEditor() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const timelineRef = useRef<HTMLDivElement>(null)
   const playheadRef = useRef<HTMLDivElement>(null)
-  const animationFrameRef = useRef<number>()
+  const animationFrameRef = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     const loadProject = async () => {
@@ -123,8 +123,12 @@ export function VideoEditor() {
   }, [projectId, navigate])
 
   useEffect(() => {
-    getMediaItems({ media_types: ['Video', 'Image'] as any, limit: 200 })
-  }, [getMediaItems])
+    let active = true
+    void getMediaItems({ media_types: ['video', 'image'], limit: 200 })
+      .then(media => { if (active) setItems(media) })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : 'Failed to load media') })
+    return () => { active = false }
+  }, [setItems])
 
   const saveProject = useCallback(async () => {
     if (!project) return
@@ -152,7 +156,7 @@ export function VideoEditor() {
     if (!videoRef.current) return
     if (isPlaying) {
       videoRef.current.pause()
-      cancelAnimationFrame(animationFrameRef.current)
+      if (animationFrameRef.current !== undefined) cancelAnimationFrame(animationFrameRef.current)
       setIsPlaying(false)
     } else {
       videoRef.current.currentTime = playheadPosition
@@ -203,7 +207,7 @@ export function VideoEditor() {
   const addClipToTimeline = (mediaId: string, track: number = 0) => {
     const media = mediaItems.find(m => m.id === mediaId)
     if (!media) return
-    const duration = media.duration || (media.media_type === 'Image' ? 5 : 10)
+    const duration = media.duration || (media.media_type.toLowerCase() === 'image' ? 5 : 10)
     const startTime = clips.filter(c => c.track === track).reduce((max, c) => Math.max(max, c.startTime + c.duration), 0)
     const newClip: TimelineClip = {
       id: crypto.randomUUID(),
@@ -214,7 +218,7 @@ export function VideoEditor() {
       trimStart: 0,
       trimEnd: duration,
       track,
-      type: media.media_type === 'Video' ? 'video' : 'image',
+      type: media.media_type.toLowerCase() === 'video' ? 'video' : 'image',
       volume: 1,
       opacity: 1,
     }
@@ -311,11 +315,11 @@ export function VideoEditor() {
           <div className="p-3 border-b border-border"><h3 className="font-medium text-sm uppercase tracking-wider text-muted-foreground">Media</h3></div>
           <div className="flex-1 overflow-y-auto p-3">
             <div className="space-y-2">
-              {mediaItems.filter(m => m.media_type === 'Video' || m.media_type === 'Image').map(media => (
+              {mediaItems.filter(m => ['video', 'image'].includes(m.media_type.toLowerCase())).map(media => (
                 <div key={media.id} className="flex items-center gap-3 p-2 hover:bg-accent rounded-lg cursor-pointer transition-colors" onClick={() => addClipToTimeline(media.id)}>
                   <div className="w-16 h-10 bg-muted rounded overflow-hidden flex-shrink-0 relative">
                     {media.thumbnail_path && <img src={`file://${media.thumbnail_path}`} alt={media.file_name} className="w-full h-full object-cover" />}
-                    {media.media_type === 'Video' && <span className="absolute bottom-0 right-0 bg-black/70 text-white text-xs px-1">{formatTime(media.duration || 0)}</span>}
+                    {media.media_type.toLowerCase() === 'video' && <span className="absolute bottom-0 right-0 bg-black/70 text-white text-xs px-1">{formatTime(media.duration || 0)}</span>}
                   </div>
                   <div className="flex-1 min-w-0"><p className="text-sm font-medium truncate">{media.file_name}</p><p className="text-xs text-muted-foreground">{media.media_type} • {media.width}x{media.height}</p></div>
                   <Plus className="w-4 h-4 text-muted-foreground" />

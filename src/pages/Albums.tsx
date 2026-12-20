@@ -28,7 +28,7 @@ export function Albums() {
 
   const { data: albums, isLoading, error } = useQuery({
     queryKey: ['albums'],
-    queryFn: getAlbums,
+    queryFn: () => getAlbums(),
   })
 
   const createMutation = useMutation({

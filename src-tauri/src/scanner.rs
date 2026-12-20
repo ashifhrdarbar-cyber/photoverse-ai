@@ -1,20 +1,20 @@
-﻿use std::path::{Path, PathBuf};
+use crate::db::Database;
+use crate::error::{AppError, Result};
+use crate::models::*;
+use blake3;
+use chrono::{DateTime, Utc};
+use ignore::WalkBuilder;
+use image::GenericImageView;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{Mutex, RwLock, mpsc};
 use tokio::task::JoinHandle;
-use walkdir::WalkDir;
-use ignore::WalkBuilder;
+use tracing::{debug, error, info, warn};
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use tauri::{AppHandle, Emitter, Manager};
-use blake3;
-use image::GenericImageView;
-use crate::db::Database;
-use crate::models::*;
-use crate::error::{AppError, Result};
-use tracing::{info, warn, error, debug};
-use std::collections::HashMap;
+use walkdir::WalkDir;
 
 #[derive(Clone)]
 pub struct Scanner {
@@ -52,11 +52,7 @@ impl Scanner {
         }
     }
 
-    pub async fn start_scan(
-        &self,
-        drive_id: Option<Uuid>,
-        path_id: Option<Uuid>,
-    ) -> Result<()> {
+    pub async fn start_scan(&self, drive_id: Option<Uuid>, path_id: Option<Uuid>) -> Result<()> {
         let mut state = self.state.write().await;
 
         if state.is_scanning {
@@ -144,14 +140,21 @@ impl Scanner {
             files_total: state.files_total,
             current_file: state.current_file.clone(),
             status: if state.is_scanning {
-                if state.is_paused { ScanStatus::Paused } else { ScanStatus::Scanning }
+                if state.is_paused {
+                    ScanStatus::Paused
+                } else {
+                    ScanStatus::Scanning
+                }
             } else {
                 ScanStatus::Idle
             },
             errors: state.errors,
             started_at: state.started_at.unwrap_or_else(Utc::now),
-            estimated_remaining: if state.files_processed > 0 && state.files_total > state.files_processed {
-                let elapsed = Utc::now().signed_duration_since(state.started_at.unwrap_or_else(Utc::now));
+            estimated_remaining: if state.files_processed > 0
+                && state.files_total > state.files_processed
+            {
+                let elapsed =
+                    Utc::now().signed_duration_since(state.started_at.unwrap_or_else(Utc::now));
                 let rate = state.files_processed as f64 / elapsed.num_seconds() as f64;
                 if rate > 0.0 {
                     Some(((state.files_total - state.files_processed) as f64 / rate) as i64)
@@ -164,11 +167,7 @@ impl Scanner {
         })
     }
 
-    async fn run_scan(
-        &self,
-        drive_id: Option<Uuid>,
-        path_id: Option<Uuid>,
-    ) -> Result<()> {
+    async fn run_scan(&self, drive_id: Option<Uuid>, path_id: Option<Uuid>) -> Result<()> {
         let scan_id = {
             let state = self.state.read().await;
             state.current_scan_id.unwrap()
@@ -176,9 +175,19 @@ impl Scanner {
 
         // Get drives to scan
         let drives = if let Some(did) = drive_id {
-            vec![self.db.get_drive(did).await?.ok_or_else(|| AppError::NotFound("Drive not found".to_string()))?]
+            vec![
+                self.db
+                    .get_drive(did)
+                    .await?
+                    .ok_or_else(|| AppError::NotFound("Drive not found".to_string()))?,
+            ]
         } else {
-            self.db.get_drives().await?.into_iter().filter(|d| d.is_indexed).collect()
+            self.db
+                .get_drives()
+                .await?
+                .into_iter()
+                .filter(|d| d.is_indexed)
+                .collect()
         };
 
         for drive in drives {
@@ -194,9 +203,21 @@ impl Scanner {
 
             // Get scan paths for this drive
             let scan_paths = if let Some(pid) = path_id {
-                vec![self.db.get_scan_paths(Some(drive.id)).await?.into_iter().find(|p| p.id == pid).ok_or_else(|| AppError::NotFound("Scan path not found".to_string()))?]
+                vec![
+                    self.db
+                        .get_scan_paths(Some(drive.id))
+                        .await?
+                        .into_iter()
+                        .find(|p| p.id == pid)
+                        .ok_or_else(|| AppError::NotFound("Scan path not found".to_string()))?,
+                ]
             } else {
-                self.db.get_scan_paths(Some(drive.id)).await?.into_iter().filter(|p| !p.is_excluded).collect()
+                self.db
+                    .get_scan_paths(Some(drive.id))
+                    .await?
+                    .into_iter()
+                    .filter(|p| !p.is_excluded)
+                    .collect()
             };
 
             for scan_path in scan_paths {
@@ -230,12 +251,7 @@ impl Scanner {
         Ok(())
     }
 
-    async fn scan_path(
-        &self,
-        scan_id: Uuid,
-        drive: &Drive,
-        scan_path: &ScanPath,
-    ) -> Result<()> {
+    async fn scan_path(&self, scan_id: Uuid, drive: &Drive, scan_path: &ScanPath) -> Result<()> {
         let path = Path::new(&scan_path.path);
 
         if !path.exists() {
@@ -248,7 +264,11 @@ impl Scanner {
         let mut entries = Vec::new();
 
         let walker = WalkBuilder::new(path)
-            .max_depth(if scan_path.is_recursive { None } else { Some(1) })
+            .max_depth(if scan_path.is_recursive {
+                None
+            } else {
+                Some(1)
+            })
             .hidden(false)
             .git_ignore(false)
             .build();
@@ -315,7 +335,10 @@ impl Scanner {
             }
 
             // Process the file
-            if let Err(e) = self.process_file(scan_id, drive, &scan_path, &file_path).await {
+            if let Err(e) = self
+                .process_file(scan_id, drive, &scan_path, &file_path)
+                .await
+            {
                 error!("Error processing file {}: {}", file_path.display(), e);
                 let mut state = self.state.write().await;
                 state.errors += 1;
@@ -334,14 +357,19 @@ impl Scanner {
     ) -> Result<()> {
         let metadata = std::fs::metadata(file_path)?;
         let file_size = metadata.len() as i64;
-        let modified_at = metadata.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0));
+        let modified_at = metadata
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0));
 
         // Compute hashes
         let hash = Self::compute_blake3_hash(file_path)?;
         let perceptual_hash = Self::compute_perceptual_hash(file_path).ok();
 
         // Get relative path
-        let relative_path = file_path.strip_prefix(&scan_path.path)
+        let relative_path = file_path
+            .strip_prefix(&scan_path.path)
             .unwrap_or(file_path)
             .to_string_lossy()
             .to_string();
@@ -352,7 +380,7 @@ impl Scanner {
 
         // Check if file already exists in database
         let existing = sqlx::query_scalar::<_, String>(
-            "SELECT id FROM media_items WHERE hash = ? AND drive_id = ?"
+            "SELECT id FROM media_items WHERE hash = ? AND drive_id = ?",
         )
         .bind(&hash)
         .bind(drive.id.to_string())
@@ -374,7 +402,11 @@ impl Scanner {
             id: media_id,
             file_path: file_path.to_string_lossy().to_string(),
             file_name: file_path.file_name().unwrap().to_string_lossy().to_string(),
-            file_extension: file_path.extension().unwrap_or_default().to_string_lossy().to_lowercase(),
+            file_extension: file_path
+                .extension()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_lowercase(),
             file_size,
             mime_type,
             media_type,
@@ -386,7 +418,12 @@ impl Scanner {
             height,
             duration,
             frame_rate,
-            created_at: metadata.created().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0)).unwrap_or_else(Utc::now),
+            created_at: metadata
+                .created()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| DateTime::from_timestamp(d.as_secs() as i64, 0))
+                .unwrap_or_else(Utc::now),
             updated_at: Utc::now(),
             indexed_at: Utc::now(),
             taken_at,
@@ -424,7 +461,8 @@ impl Scanner {
     fn is_supported_media(path: &Path) -> bool {
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             let ext = ext.to_lowercase();
-            matches!(ext.as_str(),
+            matches!(
+                ext.as_str(),
                 // Images
                 "jpg" | "jpeg" | "png" | "heic" | "heif" | "tiff" | "tif" |
                 "webp" | "bmp" | "gif" | "avif" | "jxl" | "raw" | "cr2" |
@@ -448,22 +486,95 @@ impl Scanner {
     fn determine_media_type(path: &Path) -> MediaType {
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             let ext = ext.to_lowercase();
-            if matches!(ext.as_str(),
-                "jpg" | "jpeg" | "png" | "heic" | "heif" | "tiff" | "tif" |
-                "webp" | "bmp" | "gif" | "avif" | "jxl" | "raw" | "cr2" |
-                "cr3" | "nef" | "nrw" | "arw" | "rw2" | "orf" | "raf" |
-                "dng" | "pef" | "srw" | "x3f" | "3fr" | "fff" | "dcr" |
-                "kdc" | "mdc" | "mef" | "mos" | "mrw" | "raw" | "rwl" |
-                "rwz" | "sr2" | "bay" | "cap" | "cxi" | "drf" | "eip" |
-                "erf" | "fff" | "gpr" | "iiq" | "k25" | "kdc" | "mdc"
+            if matches!(
+                ext.as_str(),
+                "jpg"
+                    | "jpeg"
+                    | "png"
+                    | "heic"
+                    | "heif"
+                    | "tiff"
+                    | "tif"
+                    | "webp"
+                    | "bmp"
+                    | "gif"
+                    | "avif"
+                    | "jxl"
+                    | "raw"
+                    | "cr2"
+                    | "cr3"
+                    | "nef"
+                    | "nrw"
+                    | "arw"
+                    | "rw2"
+                    | "orf"
+                    | "raf"
+                    | "dng"
+                    | "pef"
+                    | "srw"
+                    | "x3f"
+                    | "3fr"
+                    | "fff"
+                    | "dcr"
+                    | "kdc"
+                    | "mdc"
+                    | "mef"
+                    | "mos"
+                    | "mrw"
+                    | "raw"
+                    | "rwl"
+                    | "rwz"
+                    | "sr2"
+                    | "bay"
+                    | "cap"
+                    | "cxi"
+                    | "drf"
+                    | "eip"
+                    | "erf"
+                    | "fff"
+                    | "gpr"
+                    | "iiq"
+                    | "k25"
+                    | "kdc"
+                    | "mdc"
             ) {
                 MediaType::Image
-            } else if matches!(ext.as_str(),
-                "mp4" | "mov" | "avi" | "mkv" | "m4v" | "webm" | "flv" |
-                "wmv" | "mts" | "m2ts" | "ts" | "vob" | "ogv" | "3gp" |
-                "3g2" | "mxf" | "r3d" | "braw" | "cine" | "rm" | "rmvb" |
-                "divx" | "asf" | "amv" | "mjpeg" | "f4v" | "f4p" | "f4a" |
-                "f4b" | "mod" | "tod" | "dv" | "dvr-ms" | "wtv"
+            } else if matches!(
+                ext.as_str(),
+                "mp4"
+                    | "mov"
+                    | "avi"
+                    | "mkv"
+                    | "m4v"
+                    | "webm"
+                    | "flv"
+                    | "wmv"
+                    | "mts"
+                    | "m2ts"
+                    | "ts"
+                    | "vob"
+                    | "ogv"
+                    | "3gp"
+                    | "3g2"
+                    | "mxf"
+                    | "r3d"
+                    | "braw"
+                    | "cine"
+                    | "rm"
+                    | "rmvb"
+                    | "divx"
+                    | "asf"
+                    | "amv"
+                    | "mjpeg"
+                    | "f4v"
+                    | "f4p"
+                    | "f4a"
+                    | "f4b"
+                    | "mod"
+                    | "tod"
+                    | "dv"
+                    | "dvr-ms"
+                    | "wtv"
             ) {
                 MediaType::Video
             } else {
@@ -491,7 +602,8 @@ impl Scanner {
                 "mkv" => "video/x-matroska",
                 "webm" => "video/webm",
                 _ => "application/octet-stream",
-            }.to_string()
+            }
+            .to_string()
         } else {
             "application/octet-stream".to_string()
         }
@@ -533,7 +645,13 @@ impl Scanner {
     async fn extract_basic_metadata(
         path: &Path,
         media_type: MediaType,
-    ) -> Result<(Option<i32>, Option<i32>, Option<f64>, Option<f64>, Option<DateTime<Utc>>)> {
+    ) -> Result<(
+        Option<i32>,
+        Option<i32>,
+        Option<f64>,
+        Option<f64>,
+        Option<DateTime<Utc>>,
+    )> {
         match media_type {
             MediaType::Image => {
                 let img = image::open(path)?;
@@ -542,17 +660,26 @@ impl Scanner {
                 // Try to get date from EXIF
                 let taken_at = Self::extract_exif_date(path).await?;
 
-                Ok((Some(width as i32), Some(height as i32), None, None, taken_at))
+                Ok((
+                    Some(width as i32),
+                    Some(height as i32),
+                    None,
+                    None,
+                    taken_at,
+                ))
             }
             MediaType::Video => {
                 // Use ffprobe for video metadata
                 let ffprobe_path = Self::get_ffprobe_path();
                 let output = std::process::Command::new(&ffprobe_path)
                     .args([
-                        "-v", "quiet",
-                        "-print_format", "json",
+                        "-v",
+                        "quiet",
+                        "-print_format",
+                        "json",
                         "-show_streams",
-                        "-select_streams", "v:0",
+                        "-select_streams",
+                        "v:0",
                         path.to_str().unwrap(),
                     ])
                     .output()?;
@@ -583,9 +710,20 @@ impl Scanner {
     async fn extract_exif_date(path: &Path) -> Result<Option<DateTime<Utc>>> {
         // Use exiftool if available, otherwise try built-in EXIF parsing
         let exiftool_path = Self::get_exiftool_path();
-        if exiftool_path != "exiftool" || std::process::Command::new("exiftool").arg("-ver").output().is_ok() {
+        if exiftool_path != "exiftool"
+            || std::process::Command::new("exiftool")
+                .arg("-ver")
+                .output()
+                .is_ok()
+        {
             if let Ok(output) = std::process::Command::new(&exiftool_path)
-                .args(["-DateTimeOriginal", "-CreateDate", "-ModifyDate", "-json", path.to_str().unwrap()])
+                .args([
+                    "-DateTimeOriginal",
+                    "-CreateDate",
+                    "-ModifyDate",
+                    "-json",
+                    path.to_str().unwrap(),
+                ])
                 .output()
             {
                 if output.status.success() {
@@ -595,8 +733,13 @@ impl Scanner {
                             for field in ["DateTimeOriginal", "CreateDate", "ModifyDate"] {
                                 if let Some(date_str) = item[field].as_str() {
                                     // Parse EXIF date format: "2023:12:25 10:30:45"
-                                    if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(date_str, "%Y:%m:%d %H:%M:%S") {
-                                        return Ok(Some(DateTime::from_naive_utc_and_offset(dt, Utc)));
+                                    if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(
+                                        date_str,
+                                        "%Y:%m:%d %H:%M:%S",
+                                    ) {
+                                        return Ok(Some(DateTime::from_naive_utc_and_offset(
+                                            dt, Utc,
+                                        )));
                                     }
                                 }
                             }
@@ -616,7 +759,7 @@ impl Scanner {
             r"C:\Program Files\ffmpeg\bin\ffprobe.exe",
             "ffprobe", // fallback to PATH
         ];
-        
+
         for path in &possible_paths {
             if std::path::Path::new(path).exists() {
                 return path.to_string();
@@ -632,7 +775,7 @@ impl Scanner {
             r"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
             "ffmpeg", // fallback to PATH
         ];
-        
+
         for path in &possible_paths {
             if std::path::Path::new(path).exists() {
                 return path.to_string();
@@ -648,7 +791,7 @@ impl Scanner {
             r"C:\tools\exiftool\exiftool.exe",
             "exiftool", // fallback to PATH
         ];
-        
+
         for path in &possible_paths {
             if std::path::Path::new(path).exists() {
                 return path.to_string();
@@ -675,4 +818,3 @@ impl Scanner {
         Ok(Vec::new())
     }
 }
-

@@ -3,6 +3,7 @@ import { useMediaStore } from '@/stores/useMediaStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 const tools = [
   {
@@ -65,8 +66,9 @@ const templates = [
 ]
 
 export function CreativeStudio() {
-  const { items, selectedIds } = useMediaStore()
-  const { addToast, openVideoEditor } = useUIStore()
+  const { selectedIds } = useMediaStore()
+  const { addToast } = useUIStore()
+  const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<'tools' | 'templates' | 'projects'>('tools')
 
   const handleCreateVideo = () => {
@@ -74,7 +76,7 @@ export function CreativeStudio() {
       addToast('Select some photos or videos first', 'warning')
       return
     }
-    openVideoEditor()
+    navigate('/video-editor')
   }
 
   return (

@@ -174,9 +174,10 @@ export function sortBy<T>(array: T[], key: keyof T | ((item: T) => unknown), ord
   return [...array].sort((a, b) => {
     const aVal = typeof key === 'function' ? key(a) : a[key]
     const bVal = typeof key === 'function' ? key(b) : b[key]
-    if (aVal < bVal) return order === 'asc' ? -1 : 1
-    if (aVal > bVal) return order === 'asc' ? 1 : -1
-    return 0
+    const comparison = typeof aVal === 'number' && typeof bVal === 'number'
+      ? aVal - bVal
+      : String(aVal ?? '').localeCompare(String(bVal ?? ''), undefined, { numeric: true })
+    return order === 'asc' ? comparison : -comparison
   })
 }
 

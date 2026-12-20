@@ -1,22 +1,35 @@
 import { invoke } from '@tauri-apps/api/core'
-import { open, save, message, ask, confirm } from '@tauri-apps/plugin-dialog'
-import { readDir, readTextFile, writeTextFile, BaseDirectory } from '@tauri-apps/plugin-fs'
-import { open as openExternal } from '@tauri-apps/plugin-opener'
-import { Command } from '@tauri-apps/plugin-shell'
-import { getCurrentWindow, WebviewWindow } from '@tauri-apps/api/window'
+export { invoke } from '@tauri-apps/api/core'
+import { open, save, message as showDialogMessage, ask, confirm } from '@tauri-apps/plugin-dialog'
+import { readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { appDataDir, join } from '@tauri-apps/api/path'
-import { listen, emit } from '@tauri-apps/api/event'
+import { listen } from '@tauri-apps/api/event'
+
+export type MediaType = 'image' | 'video' | 'audio' | 'unknown'
+export type AlbumType = 'manual' | 'smart' | 'person' | 'place' | 'event' | 'travel' | 'camera' | 'date' | 'favorite' | 'shared'
+export type AspectRatio = 'Ratio9x16' | 'Ratio16x9' | 'Ratio1x1' | 'Ratio4x5' | 'Ratio4x3' | 'Custom'
+export type ProjectStatus = 'draft' | 'editing' | 'rendering' | 'completed' | 'failed'
+export type DuplicateType = 'exact' | 'visual' | 'similar' | 'different_resolution'
+export type DuplicateResolution = 'keep_reference' | 'keep_newest' | 'keep_oldest' | 'keep_highest_quality' | 'keep_all' | 'custom'
 
 // Type definitions matching Rust backend
 export interface MediaItem {
   id: string
   file_name: string
   file_path: string
+  mime_type?: string
   media_type: 'image' | 'video' | 'audio' | 'unknown'
   width?: number
   height?: number
+  file_size?: number
   duration?: number
   taken_at?: string
+  created_at?: string
+  camera_make?: string | null
+  camera_model?: string | null
   is_favorite: boolean
   is_hidden: boolean
   rating: number
@@ -185,12 +198,12 @@ export interface VideoProject {
   id: string
   name: string
   description?: string
-  aspect_ratio: '9x16' | '16x9' | '1x1' | '4x5' | '4x3' | 'custom'
+  aspect_ratio: AspectRatio
   duration?: number
   timeline_data: string
   thumbnail_path?: string
   export_path?: string
-  status: 'draft' | 'editing' | 'rendering' | 'completed' | 'failed'
+  status: ProjectStatus
   created_at: string
   updated_at: string
 }
@@ -228,12 +241,12 @@ export interface Tag {
 
 export interface DuplicateGroup {
   id: string
-  group_type: 'exact' | 'visual' | 'similar' | 'different_resolution'
+  group_type: DuplicateType
   reference_media_id: string
   similarity_threshold: number
   created_at: string
   resolved_at?: string
-  resolution?: 'keep_reference' | 'keep_newest' | 'keep_oldest' | 'keep_highest_quality' | 'keep_all' | 'custom'
+  resolution?: DuplicateResolution
 }
 
 export interface DuplicateMember {
@@ -507,10 +520,10 @@ export async function saveFile(title: string, defaultPath?: string, filters?: Ar
 }
 
 export async function showMessage(title: string, message: string, kind?: 'info' | 'warning' | 'error'): Promise<void> {
-  return message(message, { title, kind })
+  await showDialogMessage(message, { title, kind })
 }
 
-export async function askQuestion(title: string, message: string): Promise<string | null> {
+export async function askQuestion(title: string, message: string): Promise<boolean> {
   return ask(message, { title })
 }
 
@@ -554,12 +567,7 @@ export async function writeFileText(path: string, contents: string): Promise<voi
 }
 
 export async function openExternalUrl(url: string): Promise<void> {
-  return openExternal(url)
-}
-
-export async function runCommand(command: string, args: string[]): Promise<{ stdout: string; stderr: string; code: number }> {
-  const cmd = new Command(command, args)
-  return cmd.execute()
+  return openUrl(url)
 }
 
 export async function getAppDataDir(): Promise<string> {

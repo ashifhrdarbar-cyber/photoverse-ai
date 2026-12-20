@@ -380,9 +380,9 @@ export function Settings() {
                                 {drive.is_indexed ? 'Indexed' : 'Not Indexed'}
                               </span>
                               <span className={`px-2 py-0.5 text-xs rounded-full ${
-                                drive.last_seen > new Date(Date.now() - 3600000) ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'
+                                new Date(drive.last_seen).getTime() > Date.now() - 3600000 ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'
                               }`}>
-                                {drive.last_seen > new Date(Date.now() - 3600000) ? 'Online' : 'Offline'}
+                                {new Date(drive.last_seen).getTime() > Date.now() - 3600000 ? 'Online' : 'Offline'}
                               </span>
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-muted-foreground">
@@ -490,11 +490,6 @@ export function Settings() {
               </section>
             </div>
           )}
-        </div>
-      </div>
-    </div>
-  )
-}
           {activeTab === 'ai' && (
             <div className="max-w-3xl space-y-8">
               <section>

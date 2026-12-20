@@ -1,17 +1,17 @@
-﻿use tauri::{State, AppHandle, Emitter, Manager, WebviewWindowBuilder, WebviewUrl};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use crate::db::Database;
-use crate::scanner::Scanner;
-use crate::metadata::MetadataExtractor;
 use crate::ai::AIEngine;
-use crate::models::*;
+use crate::db::Database;
 use crate::error::{AppError, Result};
-use std::sync::Arc;
-use tokio::sync::Mutex;
-use tracing::{info, warn, error, debug};
+use crate::metadata::MetadataExtractor;
+use crate::models::*;
+use crate::scanner::Scanner;
 use base64::{Engine as _, engine::general_purpose};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tokio::sync::Mutex;
+use tracing::{debug, error, info, warn};
+use uuid::Uuid;
 
 // Media commands
 #[tauri::command]
@@ -25,10 +25,7 @@ pub async fn get_media_items(
 }
 
 #[tauri::command]
-pub async fn get_media_item(
-    db: State<'_, Database>,
-    id: String,
-) -> Result<Option<MediaItem>> {
+pub async fn get_media_item(db: State<'_, Database>, id: String) -> Result<Option<MediaItem>> {
     let uuid = Uuid::parse_str(&id)?;
     db.get_media_item(uuid).await
 }
@@ -63,16 +60,12 @@ pub async fn start_scan(
 }
 
 #[tauri::command]
-pub async fn stop_scan(
-    scanner: State<'_, Scanner>,
-) -> Result<()> {
+pub async fn stop_scan(scanner: State<'_, Scanner>) -> Result<()> {
     scanner.stop_scan().await
 }
 
 #[tauri::command]
-pub async fn get_scan_status(
-    scanner: State<'_, Scanner>,
-) -> Result<ScanProgress> {
+pub async fn get_scan_status(scanner: State<'_, Scanner>) -> Result<ScanProgress> {
     scanner.get_status().await
 }
 
@@ -100,10 +93,7 @@ pub async fn add_scan_path(
 }
 
 #[tauri::command]
-pub async fn remove_scan_path(
-    db: State<'_, Database>,
-    path_id: String,
-) -> Result<()> {
+pub async fn remove_scan_path(db: State<'_, Database>, path_id: String) -> Result<()> {
     let uuid = Uuid::parse_str(&path_id)?;
     db.remove_scan_path(uuid).await
 }
@@ -133,7 +123,9 @@ pub async fn refresh_metadata(
     media_id: String,
 ) -> Result<MediaItem> {
     let uuid = Uuid::parse_str(&media_id)?;
-    let item = db.get_media_item(uuid).await?
+    let item = db
+        .get_media_item(uuid)
+        .await?
         .ok_or_else(|| AppError::NotFound("Media item not found".to_string()))?;
 
     let updated = extractor.extract(&item.file_path).await?;
@@ -176,10 +168,7 @@ pub async fn get_albums(
 }
 
 #[tauri::command]
-pub async fn get_album(
-    db: State<'_, Database>,
-    id: String,
-) -> Result<Option<Album>> {
+pub async fn get_album(db: State<'_, Database>, id: String) -> Result<Option<Album>> {
     let uuid = Uuid::parse_str(&id)?;
     db.get_album(uuid).await
 }
@@ -194,13 +183,23 @@ pub async fn update_album(
     sort_order: Option<i32>,
 ) -> Result<Album> {
     let uuid = Uuid::parse_str(&id)?;
-    let mut album = db.get_album(uuid).await?
+    let mut album = db
+        .get_album(uuid)
+        .await?
         .ok_or_else(|| AppError::NotFound("Album not found".to_string()))?;
 
-    if let Some(n) = name { album.name = n; }
-    if let Some(d) = description { album.description = Some(d); }
-    if let Some(c) = cover_media_id { album.cover_media_id = Some(Uuid::parse_str(&c)?); }
-    if let Some(s) = sort_order { album.sort_order = s; }
+    if let Some(n) = name {
+        album.name = n;
+    }
+    if let Some(d) = description {
+        album.description = Some(d);
+    }
+    if let Some(c) = cover_media_id {
+        album.cover_media_id = Some(Uuid::parse_str(&c)?);
+    }
+    if let Some(s) = sort_order {
+        album.sort_order = s;
+    }
     album.updated_at = Utc::now();
 
     db.update_album(&album).await?;
@@ -208,10 +207,7 @@ pub async fn update_album(
 }
 
 #[tauri::command]
-pub async fn delete_album(
-    db: State<'_, Database>,
-    id: String,
-) -> Result<()> {
+pub async fn delete_album(db: State<'_, Database>, id: String) -> Result<()> {
     let uuid = Uuid::parse_str(&id)?;
     db.delete_album(uuid).await
 }
@@ -229,7 +225,8 @@ pub async fn add_to_album(
     let media = db.get_album_media(album_uuid).await?;
     let position = media.len() as i32;
 
-    db.add_media_to_album(album_uuid, media_uuid, position).await
+    db.add_media_to_album(album_uuid, media_uuid, position)
+        .await
 }
 
 #[tauri::command]
@@ -245,12 +242,11 @@ pub async fn remove_from_album(
 
 // Favorites commands
 #[tauri::command]
-pub async fn toggle_favorite(
-    db: State<'_, Database>,
-    media_id: String,
-) -> Result<MediaItem> {
+pub async fn toggle_favorite(db: State<'_, Database>, media_id: String) -> Result<MediaItem> {
     let uuid = Uuid::parse_str(&media_id)?;
-    let mut item = db.get_media_item(uuid).await?
+    let mut item = db
+        .get_media_item(uuid)
+        .await?
         .ok_or_else(|| AppError::NotFound("Media item not found".to_string()))?;
 
     item.is_favorite = !item.is_favorite;
@@ -272,17 +268,12 @@ pub async fn get_favorites(
 
 // People/Face commands
 #[tauri::command]
-pub async fn get_people(
-    db: State<'_, Database>,
-) -> Result<Vec<Person>> {
+pub async fn get_people(db: State<'_, Database>) -> Result<Vec<Person>> {
     db.get_people().await
 }
 
 #[tauri::command]
-pub async fn get_person(
-    db: State<'_, Database>,
-    id: String,
-) -> Result<Option<Person>> {
+pub async fn get_person(db: State<'_, Database>, id: String) -> Result<Option<Person>> {
     let uuid = Uuid::parse_str(&id)?;
     db.get_person(uuid).await
 }
@@ -298,14 +289,26 @@ pub async fn update_person(
     is_hidden: Option<bool>,
 ) -> Result<Person> {
     let uuid = Uuid::parse_str(&id)?;
-    let mut person = db.get_person(uuid).await?
+    let mut person = db
+        .get_person(uuid)
+        .await?
         .ok_or_else(|| AppError::NotFound("Person not found".to_string()))?;
 
-    if let Some(n) = name { person.name = n; }
-    if let Some(d) = display_name { person.display_name = Some(d); }
-    if let Some(a) = alias { person.alias = Some(a); }
-    if let Some(f) = is_favorite { person.is_favorite = f; }
-    if let Some(h) = is_hidden { person.is_hidden = h; }
+    if let Some(n) = name {
+        person.name = n;
+    }
+    if let Some(d) = display_name {
+        person.display_name = Some(d);
+    }
+    if let Some(a) = alias {
+        person.alias = Some(a);
+    }
+    if let Some(f) = is_favorite {
+        person.is_favorite = f;
+    }
+    if let Some(h) = is_hidden {
+        person.is_hidden = h;
+    }
     person.updated_at = Utc::now();
 
     db.upsert_person(&person).await?;
@@ -331,7 +334,10 @@ pub async fn split_person(
     new_name: String,
 ) -> Result<Person> {
     let person_uuid = Uuid::parse_str(&person_id)?;
-    let face_uuids: Vec<Uuid> = face_ids.iter().map(|s| Uuid::parse_str(s)).collect::<Result<_, _>>()?;
+    let face_uuids: Vec<Uuid> = face_ids
+        .iter()
+        .map(|s| Uuid::parse_str(s))
+        .collect::<Result<_, _>>()?;
 
     // Create new person
     let new_person = Person {
@@ -359,10 +365,7 @@ pub async fn split_person(
 }
 
 #[tauri::command]
-pub async fn get_faces_for_media(
-    db: State<'_, Database>,
-    media_id: String,
-) -> Result<Vec<Face>> {
+pub async fn get_faces_for_media(db: State<'_, Database>, media_id: String) -> Result<Vec<Face>> {
     let uuid = Uuid::parse_str(&media_id)?;
     db.get_faces_for_media(uuid).await
 }
@@ -388,13 +391,10 @@ pub async fn search_by_filters(
 }
 
 #[tauri::command]
-pub async fn get_search_suggestions(
-    db: State<'_, Database>,
-    query: String,
-) -> Result<Vec<String>> {
+pub async fn get_search_suggestions(db: State<'_, Database>, query: String) -> Result<Vec<String>> {
     let search_query = format!("%{}%", query);
     let suggestions = sqlx::query_scalar(
-        "SELECT DISTINCT file_name FROM media_items WHERE file_name LIKE ? LIMIT 10"
+        "SELECT DISTINCT file_name FROM media_items WHERE file_name LIKE ? LIMIT 10",
     )
     .bind(&search_query)
     .fetch_all(db.pool())
@@ -410,13 +410,13 @@ pub async fn find_duplicates(
     duplicate_type: DuplicateType,
     threshold: Option<f32>,
 ) -> Result<Vec<DuplicateGroup>> {
-    scanner.find_duplicates(duplicate_type, threshold.unwrap_or(0.95)).await
+    scanner
+        .find_duplicates(duplicate_type, threshold.unwrap_or(0.95))
+        .await
 }
 
 #[tauri::command]
-pub async fn get_duplicate_groups(
-    db: State<'_, Database>,
-) -> Result<Vec<DuplicateGroup>> {
+pub async fn get_duplicate_groups(db: State<'_, Database>) -> Result<Vec<DuplicateGroup>> {
     db.get_duplicate_groups().await
 }
 
@@ -443,9 +443,7 @@ pub async fn mark_duplicate_resolution(
 
 // Settings commands
 #[tauri::command]
-pub async fn get_settings(
-    db: State<'_, Database>,
-) -> Result<Vec<AppSettings>> {
+pub async fn get_settings(db: State<'_, Database>) -> Result<Vec<AppSettings>> {
     db.get_all_settings().await
 }
 
@@ -462,32 +460,25 @@ pub async fn update_settings(
 
 // Drive commands
 #[tauri::command]
-pub async fn get_drives(
-    db: State<'_, Database>,
-) -> Result<Vec<Drive>> {
+pub async fn get_drives(db: State<'_, Database>) -> Result<Vec<Drive>> {
     db.get_drives().await
 }
 
 #[tauri::command]
-pub async fn get_drive_info(
-    db: State<'_, Database>,
-    id: String,
-) -> Result<Option<Drive>> {
+pub async fn get_drive_info(db: State<'_, Database>, id: String) -> Result<Option<Drive>> {
     let uuid = Uuid::parse_str(&id)?;
     db.get_drive(uuid).await
 }
 
 // Thumbnail commands
 #[tauri::command]
-pub async fn get_thumbnail(
-    app: AppHandle,
-    media_id: String,
-    size: Option<u32>,
-) -> Result<String> {
+pub async fn get_thumbnail(app: AppHandle, media_id: String, size: Option<u32>) -> Result<String> {
     let uuid = Uuid::parse_str(&media_id)?;
     let db: State<'_, Database> = app.state();
 
-    let item = db.get_media_item(uuid).await?
+    let item = db
+        .get_media_item(uuid)
+        .await?
         .ok_or_else(|| AppError::NotFound("Media item not found".to_string()))?;
 
     if let Some(thumb_path) = &item.thumbnail_path {
@@ -498,7 +489,9 @@ pub async fn get_thumbnail(
     }
 
     // Generate thumbnail if not exists
-    let thumbnail_dir = app.path().app_data_dir()
+    let thumbnail_dir = app
+        .path()
+        .app_data_dir()
         .map_err(|e| AppError::Config(e.to_string()))?
         .join("thumbnails");
     std::fs::create_dir_all(&thumbnail_dir)?;
@@ -527,22 +520,23 @@ async fn generate_thumbnail(source: &str, dest: &std::path::Path, size: u32) -> 
 
 // Video commands
 #[tauri::command]
-pub async fn get_video_info(
-    app: AppHandle,
-    media_id: String,
-) -> Result<VideoInfo> {
+pub async fn get_video_info(app: AppHandle, media_id: String) -> Result<VideoInfo> {
     let uuid = Uuid::parse_str(&media_id)?;
     let db: State<'_, Database> = app.state();
 
-    let item = db.get_media_item(uuid).await?
+    let item = db
+        .get_media_item(uuid)
+        .await?
         .ok_or_else(|| AppError::NotFound("Media item not found".to_string()))?;
 
     // Use ffprobe to get detailed video info
     let ffprobe_path = crate::scanner::Scanner::get_ffprobe_path();
     let output = std::process::Command::new(&ffprobe_path)
         .args([
-            "-v", "quiet",
-            "-print_format", "json",
+            "-v",
+            "quiet",
+            "-print_format",
+            "json",
             "-show_format",
             "-show_streams",
             &item.file_path,
@@ -556,9 +550,19 @@ pub async fn get_video_info(
         width: item.width.unwrap_or(0),
         height: item.height.unwrap_or(0),
         frame_rate: item.frame_rate.unwrap_or(0.0),
-        codec: info["streams"][0]["codec_name"].as_str().unwrap_or("unknown").to_string(),
-        bitrate: info["format"]["bit_rate"].as_str().unwrap_or("0").parse().unwrap_or(0),
-        format: info["format"]["format_name"].as_str().unwrap_or("unknown").to_string(),
+        codec: info["streams"][0]["codec_name"]
+            .as_str()
+            .unwrap_or("unknown")
+            .to_string(),
+        bitrate: info["format"]["bit_rate"]
+            .as_str()
+            .unwrap_or("0")
+            .parse()
+            .unwrap_or(0),
+        format: info["format"]["format_name"]
+            .as_str()
+            .unwrap_or("unknown")
+            .to_string(),
     })
 }
 
@@ -582,10 +586,14 @@ pub async fn generate_video_thumbnail(
     let uuid = Uuid::parse_str(&media_id)?;
     let db: State<'_, Database> = app.state();
 
-    let item = db.get_media_item(uuid).await?
+    let item = db
+        .get_media_item(uuid)
+        .await?
         .ok_or_else(|| AppError::NotFound("Media item not found".to_string()))?;
 
-    let thumbnail_dir = app.path().app_data_dir()
+    let thumbnail_dir = app
+        .path()
+        .app_data_dir()
         .map_err(|e| AppError::Config(e.to_string()))?
         .join("thumbnails");
     std::fs::create_dir_all(&thumbnail_dir)?;
@@ -598,10 +606,14 @@ pub async fn generate_video_thumbnail(
     std::process::Command::new(&ffmpeg_path)
         .args([
             "-y",
-            "-ss", &ts.to_string(),
-            "-i", &item.file_path,
-            "-vframes", "1",
-            "-vf", "scale=320:-1",
+            "-ss",
+            &ts.to_string(),
+            "-i",
+            &item.file_path,
+            "-vframes",
+            "1",
+            "-vf",
+            "scale=320:-1",
             thumb_path.to_str().unwrap(),
         ])
         .output()?;
@@ -654,12 +666,11 @@ pub async fn create_video_project(
 }
 
 #[tauri::command]
-pub async fn get_video_projects(
-    db: State<'_, Database>,
-) -> Result<Vec<VideoProject>> {
-    let projects = sqlx::query_as::<_, VideoProject>("SELECT * FROM video_projects ORDER BY updated_at DESC")
-        .fetch_all(db.pool())
-        .await?;
+pub async fn get_video_projects(db: State<'_, Database>) -> Result<Vec<VideoProject>> {
+    let projects =
+        sqlx::query_as::<_, VideoProject>("SELECT * FROM video_projects ORDER BY updated_at DESC")
+            .fetch_all(db.pool())
+            .await?;
     Ok(projects)
 }
 
@@ -687,28 +698,19 @@ pub async fn export_video(
 
 // Stats commands
 #[tauri::command]
-pub async fn get_library_stats(
-    db: State<'_, Database>,
-) -> Result<LibraryStats> {
+pub async fn get_library_stats(db: State<'_, Database>) -> Result<LibraryStats> {
     db.get_library_stats().await
 }
 
 // Import/Export commands
 #[tauri::command]
-pub async fn export_catalog(
-    db: State<'_, Database>,
-    app: AppHandle,
-    path: String,
-) -> Result<()> {
+pub async fn export_catalog(db: State<'_, Database>, app: AppHandle, path: String) -> Result<()> {
     let backup_path = std::path::PathBuf::from(path);
     db.backup_database(&backup_path).await
 }
 
 #[tauri::command]
-pub async fn import_catalog(
-    app: AppHandle,
-    path: String,
-) -> Result<()> {
+pub async fn import_catalog(app: AppHandle, path: String) -> Result<()> {
     // TODO: Implement catalog import
     Ok(())
 }
@@ -738,16 +740,12 @@ pub async fn open_video_editor(app: AppHandle, project_id: Option<String>) -> Re
         "/video-editor".to_string()
     };
 
-    let window = WebviewWindowBuilder::new(
-        &app,
-        "video-editor",
-        WebviewUrl::App(url.into()),
-    )
-    .title("Video Editor")
-    .inner_size(1600.0, 900.0)
-    .min_inner_size(1200.0, 700.0)
-    .center()
-    .build()?;
+    let window = WebviewWindowBuilder::new(&app, "video-editor", WebviewUrl::App(url.into()))
+        .title("Video Editor")
+        .inner_size(1600.0, 900.0)
+        .min_inner_size(1200.0, 700.0)
+        .center()
+        .build()?;
 
     Ok(())
 }
@@ -784,4 +782,3 @@ pub async fn show_window(app: AppHandle) -> Result<()> {
     }
     Ok(())
 }
-

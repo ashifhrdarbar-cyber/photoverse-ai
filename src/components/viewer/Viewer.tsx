@@ -1,10 +1,10 @@
-import { useViewer } from './ViewerProvider'
+﻿import { useViewer } from './ViewerProvider'
 import { useMediaStore } from '@/stores/useMediaStore'
-import { X, ChevronLeft, ChevronRight, RotateCw, Download, Heart, Share2, Info, MoreHorizontal, ZoomIn, ZoomOut, Expand, Trash2, Copy } from 'lucide-react'
+import { X, ChevronLeft, ChevronRight, RotateCw, Download, Heart, Share2, Info, MoreHorizontal, ZoomIn, ZoomOut, Expand } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { MediaItem } from '@/lib/tauri'
-import { getMediaType, formatFileSize, formatDuration, formatDateTime } from '@/lib/utils'
+import { getMediaType, formatFileSize, formatDateTime } from '@/lib/utils'
 
 export function Viewer() {
   const { isOpen, mediaId, index, items, close, navigate, setIndex } = useViewer()
@@ -19,12 +19,14 @@ export function Viewer() {
   const imageRef = useRef<HTMLImageElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const controlsTimeoutRef = useRef<NodeJS.Timeout>()
+  const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     if (isOpen && mediaId) {
-      const item = [...storeItems, ...items.map(id => storeItems.find(i => i.id === id)).filter(Boolean)] as MediaItem[]
-        .find(i => i.id === mediaId)
+      const item = [...storeItems, ...items
+        .map(id => storeItems.find(i => i.id === id))
+        .filter((candidate): candidate is MediaItem => candidate !== undefined)]
+        .find(candidate => candidate.id === mediaId)
       setCurrentItem(item || null)
       setScale(1)
       setPosition({ x: 0, y: 0 })
@@ -50,7 +52,11 @@ export function Viewer() {
         case ' ':
           if (currentItem && getMediaType(currentItem.file_name) === 'video') {
             e.preventDefault()
-            videoRef.current?.paused ? videoRef.current.play() : videoRef.current.pause()
+            const video = videoRef.current
+            if (video) {
+              if (video.paused) void video.play()
+              else video.pause()
+            }
           }
           break
         case 'ArrowUp':
@@ -211,7 +217,6 @@ export function Viewer() {
         {items.length > 1 && (
           <>
             <button
-              onClick={() => navigate('prev')}
               disabled={!canNavigatePrev}
               className={cn(
                 'absolute left-4 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors',
@@ -223,7 +228,6 @@ export function Viewer() {
               <ChevronLeft className="w-6 h-6" />
             </button>
             <button
-              onClick={() => navigate('next')}
               disabled={!canNavigateNext}
               className={cn(
                 'absolute right-4 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors',
@@ -312,10 +316,12 @@ export function Viewer() {
                 <p className="text-white/60 text-sm">File Name</p>
                 <p className="text-white font-medium">{currentItem.file_name}</p>
               </div>
+              {currentItem.file_size !== undefined && (
               <div>
                 <p className="text-white/60 text-sm">File Size</p>
                 <p className="text-white font-medium">{formatFileSize(currentItem.file_size)}</p>
               </div>
+              )}
               <div>
                 <p className="text-white/60 text-sm">Dimensions</p>
                 <p className="text-white font-medium">{currentItem.width} × {currentItem.height}</p>
@@ -330,7 +336,7 @@ export function Viewer() {
                   <p className="text-white font-medium">{formatDateTime(currentItem.taken_at)}</p>
                 </div>
               )}
-              {currentItem.camera_make && (
+              {(currentItem.camera_make || currentItem.camera_model) && (
                 <div>
                   <p className="text-white/60 text-sm">Camera</p>
                   <p className="text-white font-medium">{currentItem.camera_make} {currentItem.camera_model || ''}</p>

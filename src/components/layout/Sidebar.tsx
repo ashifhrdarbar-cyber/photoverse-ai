@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { Image, Video, Heart, Users, MapPin, Calendar, FolderKanban, Copy, HardDrive, Zap, Settings, ChevronRight, Search, Filter, Plus, MoreHorizontal, Layout, Grid, List, Sun, Moon, Monitor } from 'lucide-react'
+import { Image, Video, Heart, Users, MapPin, Calendar, FolderKanban, Copy, HardDrive, Zap, Settings, ChevronLeft, Search, Sun, Moon, MoreHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/useUIStore'
 

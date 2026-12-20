@@ -1,8 +1,8 @@
-use serde::{Deserialize, Serialize};
 use chrono::{DateTime, Utc};
-use uuid::Uuid;
+use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use std::collections::HashMap;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct MediaItem {
@@ -51,6 +51,7 @@ pub struct MediaItem {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "media_type", rename_all = "lowercase")]
 pub enum MediaType {
     Image,
@@ -141,6 +142,7 @@ pub struct Album {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "album_type", rename_all = "lowercase")]
 pub enum AlbumType {
     Manual,
@@ -306,6 +308,7 @@ pub struct DuplicateGroup {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "duplicate_type", rename_all = "lowercase")]
 pub enum DuplicateType {
     Exact,
@@ -315,6 +318,7 @@ pub enum DuplicateType {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "duplicate_resolution", rename_all = "lowercase")]
 pub enum DuplicateResolution {
     KeepReference,
@@ -361,6 +365,7 @@ pub enum AspectRatio {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "project_status", rename_all = "lowercase")]
 pub enum ProjectStatus {
     Draft,

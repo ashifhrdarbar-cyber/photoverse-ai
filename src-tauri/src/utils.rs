@@ -1,11 +1,11 @@
-use std::path::Path;
-use uuid::Uuid;
-use chrono::{DateTime, Utc, TimeZone};
 use crate::error::{AppError, Result};
-use tracing::{info, warn, error, debug};
 use base64::{Engine as _, engine::general_purpose};
+use chrono::{DateTime, TimeZone, Utc};
 use image::{DynamicImage, GenericImageView, ImageFormat};
 use std::io::Cursor;
+use std::path::Path;
+use tracing::{debug, error, info, warn};
+use uuid::Uuid;
 
 pub fn generate_uuid() -> Uuid {
     Uuid::new_v4()
@@ -37,7 +37,10 @@ pub fn parse_datetime(s: &str) -> Result<DateTime<Utc>> {
         return Ok(dt.with_timezone(&Utc));
     }
 
-    Err(AppError::Validation(format!("Invalid datetime format: {}", s)))
+    Err(AppError::Validation(format!(
+        "Invalid datetime format: {}",
+        s
+    )))
 }
 
 pub fn format_file_size(bytes: i64) -> String {
@@ -78,36 +81,134 @@ pub fn get_file_extension(path: &Path) -> String {
 
 pub fn is_image_file(path: &Path) -> bool {
     let ext = get_file_extension(path);
-    matches!(ext.as_str(),
-        "jpg" | "jpeg" | "png" | "heic" | "heif" | "tiff" | "tif" |
-        "webp" | "bmp" | "gif" | "avif" | "jxl" | "raw" | "cr2" |
-        "cr3" | "nef" | "nrw" | "arw" | "rw2" | "orf" | "raf" |
-        "dng" | "pef" | "srw" | "x3f" | "3fr" | "fff" | "dcr" |
-        "kdc" | "mdc" | "mef" | "mos" | "mrw" | "rwl" | "rwz" |
-        "sr2" | "bay" | "cap" | "cxi" | "drf" | "eip" | "erf" |
-        "gpr" | "iiq" | "k25"
+    matches!(
+        ext.as_str(),
+        "jpg"
+            | "jpeg"
+            | "png"
+            | "heic"
+            | "heif"
+            | "tiff"
+            | "tif"
+            | "webp"
+            | "bmp"
+            | "gif"
+            | "avif"
+            | "jxl"
+            | "raw"
+            | "cr2"
+            | "cr3"
+            | "nef"
+            | "nrw"
+            | "arw"
+            | "rw2"
+            | "orf"
+            | "raf"
+            | "dng"
+            | "pef"
+            | "srw"
+            | "x3f"
+            | "3fr"
+            | "fff"
+            | "dcr"
+            | "kdc"
+            | "mdc"
+            | "mef"
+            | "mos"
+            | "mrw"
+            | "rwl"
+            | "rwz"
+            | "sr2"
+            | "bay"
+            | "cap"
+            | "cxi"
+            | "drf"
+            | "eip"
+            | "erf"
+            | "gpr"
+            | "iiq"
+            | "k25"
     )
 }
 
 pub fn is_video_file(path: &Path) -> bool {
     let ext = get_file_extension(path);
-    matches!(ext.as_str(),
-        "mp4" | "mov" | "avi" | "mkv" | "m4v" | "webm" | "flv" |
-        "wmv" | "mts" | "m2ts" | "ts" | "vob" | "ogv" | "3gp" |
-        "3g2" | "mxf" | "r3d" | "braw" | "cine" | "rm" | "rmvb" |
-        "divx" | "asf" | "amv" | "mjpeg" | "f4v" | "f4p" | "f4a" |
-        "f4b" | "mod" | "tod" | "dv" | "dvr-ms" | "wtv"
+    matches!(
+        ext.as_str(),
+        "mp4"
+            | "mov"
+            | "avi"
+            | "mkv"
+            | "m4v"
+            | "webm"
+            | "flv"
+            | "wmv"
+            | "mts"
+            | "m2ts"
+            | "ts"
+            | "vob"
+            | "ogv"
+            | "3gp"
+            | "3g2"
+            | "mxf"
+            | "r3d"
+            | "braw"
+            | "cine"
+            | "rm"
+            | "rmvb"
+            | "divx"
+            | "asf"
+            | "amv"
+            | "mjpeg"
+            | "f4v"
+            | "f4p"
+            | "f4a"
+            | "f4b"
+            | "mod"
+            | "tod"
+            | "dv"
+            | "dvr-ms"
+            | "wtv"
     )
 }
 
 pub fn is_raw_file(path: &Path) -> bool {
     let ext = get_file_extension(path);
-    matches!(ext.as_str(),
-        "raw" | "cr2" | "cr3" | "nef" | "nrw" | "arw" | "rw2" |
-        "orf" | "raf" | "dng" | "pef" | "srw" | "x3f" | "3fr" |
-        "fff" | "dcr" | "kdc" | "mdc" | "mef" | "mos" | "mrw" |
-        "rwl" | "rwz" | "sr2" | "bay" | "cap" | "cxi" | "drf" |
-        "eip" | "erf" | "gpr" | "iiq" | "k25"
+    matches!(
+        ext.as_str(),
+        "raw"
+            | "cr2"
+            | "cr3"
+            | "nef"
+            | "nrw"
+            | "arw"
+            | "rw2"
+            | "orf"
+            | "raf"
+            | "dng"
+            | "pef"
+            | "srw"
+            | "x3f"
+            | "3fr"
+            | "fff"
+            | "dcr"
+            | "kdc"
+            | "mdc"
+            | "mef"
+            | "mos"
+            | "mrw"
+            | "rwl"
+            | "rwz"
+            | "sr2"
+            | "bay"
+            | "cap"
+            | "cxi"
+            | "drf"
+            | "eip"
+            | "erf"
+            | "gpr"
+            | "iiq"
+            | "k25"
     )
 }
 
@@ -133,7 +234,11 @@ pub fn image_to_base64(image: &DynamicImage, format: ImageFormat) -> Result<Stri
     let mut buffer = Cursor::new(Vec::new());
     image.write_to(&mut buffer, format)?;
     let encoded = general_purpose::STANDARD.encode(buffer.get_ref());
-    Ok(format!("data:{};base64,{}", format.to_mime_type().unwrap_or("image/jpeg"), encoded))
+    Ok(format!(
+        "data:{};base64,{}",
+        format.to_mime_type().unwrap_or("image/jpeg"),
+        encoded
+    ))
 }
 
 pub fn base64_to_image(data: &str) -> Result<DynamicImage> {
@@ -191,22 +296,91 @@ pub fn get_mime_type_from_extension(ext: &str) -> &'static str {
 
 pub fn get_media_type_from_extension(ext: &str) -> crate::models::MediaType {
     let ext = ext.to_lowercase();
-    if matches!(ext.as_str(),
-        "jpg" | "jpeg" | "png" | "heic" | "heif" | "tiff" | "tif" |
-        "webp" | "bmp" | "gif" | "avif" | "jxl" | "raw" | "cr2" |
-        "cr3" | "nef" | "nrw" | "arw" | "rw2" | "orf" | "raf" |
-        "dng" | "pef" | "srw" | "x3f" | "3fr" | "fff" | "dcr" |
-        "kdc" | "mdc" | "mef" | "mos" | "mrw" | "rwl" | "rwz" |
-        "sr2" | "bay" | "cap" | "cxi" | "drf" | "eip" | "erf" |
-        "gpr" | "iiq" | "k25"
+    if matches!(
+        ext.as_str(),
+        "jpg"
+            | "jpeg"
+            | "png"
+            | "heic"
+            | "heif"
+            | "tiff"
+            | "tif"
+            | "webp"
+            | "bmp"
+            | "gif"
+            | "avif"
+            | "jxl"
+            | "raw"
+            | "cr2"
+            | "cr3"
+            | "nef"
+            | "nrw"
+            | "arw"
+            | "rw2"
+            | "orf"
+            | "raf"
+            | "dng"
+            | "pef"
+            | "srw"
+            | "x3f"
+            | "3fr"
+            | "fff"
+            | "dcr"
+            | "kdc"
+            | "mdc"
+            | "mef"
+            | "mos"
+            | "mrw"
+            | "rwl"
+            | "rwz"
+            | "sr2"
+            | "bay"
+            | "cap"
+            | "cxi"
+            | "drf"
+            | "eip"
+            | "erf"
+            | "gpr"
+            | "iiq"
+            | "k25"
     ) {
         crate::models::MediaType::Image
-    } else if matches!(ext.as_str(),
-        "mp4" | "mov" | "avi" | "mkv" | "m4v" | "webm" | "flv" |
-        "wmv" | "mts" | "m2ts" | "ts" | "vob" | "ogv" | "3gp" |
-        "3g2" | "mxf" | "r3d" | "braw" | "cine" | "rm" | "rmvb" |
-        "divx" | "asf" | "amv" | "mjpeg" | "f4v" | "f4p" | "f4a" |
-        "f4b" | "mod" | "tod" | "dv" | "dvr-ms" | "wtv"
+    } else if matches!(
+        ext.as_str(),
+        "mp4"
+            | "mov"
+            | "avi"
+            | "mkv"
+            | "m4v"
+            | "webm"
+            | "flv"
+            | "wmv"
+            | "mts"
+            | "m2ts"
+            | "ts"
+            | "vob"
+            | "ogv"
+            | "3gp"
+            | "3g2"
+            | "mxf"
+            | "r3d"
+            | "braw"
+            | "cine"
+            | "rm"
+            | "rmvb"
+            | "divx"
+            | "asf"
+            | "amv"
+            | "mjpeg"
+            | "f4v"
+            | "f4p"
+            | "f4a"
+            | "f4b"
+            | "mod"
+            | "tod"
+            | "dv"
+            | "dvr-ms"
+            | "wtv"
     ) {
         crate::models::MediaType::Video
     } else {

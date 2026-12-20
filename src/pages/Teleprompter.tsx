@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUIStore } from '@/stores/useUIStore'
-import { Play, Pause, Stop, RotateCcw, Minus, Plus, FontSize, Save, Loader2, X, ChevronLeft, Mic, MicOff, Settings, Download } from 'lucide-react'
+import { Play, Pause, CircleStop, RotateCcw, Minus, Plus, Save, Loader2, X, ChevronLeft, Mic, MicOff, Settings, Download } from 'lucide-react'
 
 interface Script {
   id: string
@@ -95,9 +95,11 @@ export function Teleprompter() {
     if (isScrolling) {
       animationFrameRef.current = requestAnimationFrame(handleScroll)
     } else {
-      cancelAnimationFrame(animationFrameRef.current)
+      if (animationFrameRef.current !== undefined) cancelAnimationFrame(animationFrameRef.current)
     }
-    return () => cancelAnimationFrame(animationFrameRef.current)
+    return () => {
+      if (animationFrameRef.current !== undefined) cancelAnimationFrame(animationFrameRef.current)
+    }
   }, [isScrolling, handleScroll])
 
   const toggleScroll = () => {
@@ -326,7 +328,7 @@ export function Teleprompter() {
                   onClick={isRecording ? stopRecording : startRecording}
                   className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-colors ${isRecording ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-blue-500 text-white hover:bg-blue-600'}`}
                 >
-                  {isRecording ? <Stop className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                  {isRecording ? <CircleStop className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                   {isRecording ? `Stop Recording (${formatTime(recordingTime)})` : 'Start Recording'}
                 </button>
                 {isRecording && <div className="text-center text-sm text-red-500 font-mono">REC {formatTime(recordingTime)}</div>}

@@ -1,17 +1,17 @@
+use crate::db::Database;
+use crate::error::{AppError, Result};
+use crate::models::*;
+use chrono::{DateTime, Utc};
+use image::{DynamicImage, GenericImageView, ImageFormat};
+use ndarray::{Array4, Axis, s};
+use ort::{GraphOptimizationLevel, Session, SessionBuilder};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
-use tokio::sync::RwLock;
-use uuid::Uuid;
-use chrono::{DateTime, Utc};
 use tauri::{AppHandle, Emitter, Manager};
-use ort::{GraphOptimizationLevel, Session, SessionBuilder};
-use ndarray::{Array4, Axis, s};
-use image::{DynamicImage, GenericImageView, ImageFormat};
-use crate::db::Database;
-use crate::models::*;
-use crate::error::{AppError, Result};
-use tracing::{info, warn, error, debug};
-use std::collections::HashMap;
+use tokio::sync::RwLock;
+use tracing::{debug, error, info, warn};
+use uuid::Uuid;
 
 pub struct AIEngine {
     app_handle: AppHandle,
@@ -67,7 +67,8 @@ impl AIEngine {
         info!("Initializing AI engine...");
 
         // Try to load models from app data directory
-        let app_data_dir = self.app_handle
+        let app_data_dir = self
+            .app_handle
             .path()
             .app_data_dir()
             .map_err(|e| AppError::Config(e.to_string()))?
@@ -173,16 +174,33 @@ impl AIEngine {
         } else {
             // Default categories
             vec![
-                "beach".to_string(), "mountain".to_string(), "city".to_string(),
-                "park".to_string(), "restaurant".to_string(), "hotel".to_string(),
-                "airport".to_string(), "tourist_attraction".to_string(),
-                "animals".to_string(), "dogs".to_string(), "cats".to_string(),
-                "cars".to_string(), "buildings".to_string(), "flowers".to_string(),
-                "food".to_string(), "nature".to_string(), "sports".to_string(),
-                "documents".to_string(), "artwork".to_string(),
-                "wedding".to_string(), "birthday".to_string(), "holiday".to_string(),
-                "vacation".to_string(), "graduation".to_string(), "party".to_string(),
-                "family_gathering".to_string(), "business_event".to_string(),
+                "beach".to_string(),
+                "mountain".to_string(),
+                "city".to_string(),
+                "park".to_string(),
+                "restaurant".to_string(),
+                "hotel".to_string(),
+                "airport".to_string(),
+                "tourist_attraction".to_string(),
+                "animals".to_string(),
+                "dogs".to_string(),
+                "cats".to_string(),
+                "cars".to_string(),
+                "buildings".to_string(),
+                "flowers".to_string(),
+                "food".to_string(),
+                "nature".to_string(),
+                "sports".to_string(),
+                "documents".to_string(),
+                "artwork".to_string(),
+                "wedding".to_string(),
+                "birthday".to_string(),
+                "holiday".to_string(),
+                "vacation".to_string(),
+                "graduation".to_string(),
+                "party".to_string(),
+                "family_gathering".to_string(),
+                "business_event".to_string(),
             ]
         };
 
@@ -211,21 +229,19 @@ impl AIEngine {
         let input_tensor = Self::preprocess_image(&image, detector.input_size)?;
 
         // Run inference
-        let outputs = detector.session.run(
-            ort::inputs![detector.input_name.as_str() => input_tensor]?
-        )?;
+        let outputs = detector
+            .session
+            .run(ort::inputs![detector.input_name.as_str() => input_tensor]?)?;
 
         // Parse outputs (format depends on model)
         // This is a simplified version - actual implementation depends on model output format
-        let faces = Self::parse_face_detections(&outputs, orig_width, orig_height, detector.input_size)?;
+        let faces =
+            Self::parse_face_detections(&outputs, orig_width, orig_height, detector.input_size)?;
 
         Ok(faces)
     }
 
-    fn preprocess_image(
-        image: &DynamicImage,
-        target_size: (u32, u32),
-    ) -> Result<Array4<f32>> {
+    fn preprocess_image(image: &DynamicImage, target_size: (u32, u32)) -> Result<Array4<f32>> {
         let resized = image.resize_exact(
             target_size.0,
             target_size.1,
@@ -294,7 +310,11 @@ impl AIEngine {
     }
 
     // Face embedding
-    pub async fn extract_face_embedding(&self, image_path: &str, face: &DetectedFace) -> Result<Vec<f32>> {
+    pub async fn extract_face_embedding(
+        &self,
+        image_path: &str,
+        face: &DetectedFace,
+    ) -> Result<Vec<f32>> {
         let embedder_guard = self.face_embedder.read().await;
         let embedder = match embedder_guard.as_ref() {
             Some(e) => e,
@@ -310,9 +330,9 @@ impl AIEngine {
         let input_tensor = Self::preprocess_image(&face_img, embedder.input_size)?;
 
         // Run inference
-        let outputs = embedder.session.run(
-            ort::inputs![embedder.input_name.as_str() => input_tensor]?
-        )?;
+        let outputs = embedder
+            .session
+            .run(ort::inputs![embedder.input_name.as_str() => input_tensor]?)?;
 
         // Extract embedding
         if let Some(output) = outputs.get(&embedder.output_name) {
@@ -368,16 +388,17 @@ impl AIEngine {
         let image = image::open(image_path)?;
         let input_tensor = Self::preprocess_image(&image, categorizer.input_size)?;
 
-        let outputs = categorizer.session.run(
-            ort::inputs![categorizer.input_name.as_str() => input_tensor]?
-        )?;
+        let outputs = categorizer
+            .session
+            .run(ort::inputs![categorizer.input_name.as_str() => input_tensor]?)?;
 
         if let Some(output) = outputs.get(&categorizer.output_name) {
             let probs = output.try_extract_tensor::<f32>()?;
             let probs_vec: Vec<f32> = probs.iter().copied().collect();
 
             // Get top categories
-            let mut indexed: Vec<(usize, f32)> = probs_vec.iter().enumerate().map(|(i, &v)| (i, v)).collect();
+            let mut indexed: Vec<(usize, f32)> =
+                probs_vec.iter().enumerate().map(|(i, &v)| (i, v)).collect();
             indexed.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
 
             let results: Vec<(String, f32)> = indexed
@@ -401,7 +422,9 @@ impl AIEngine {
     // Face recognition pipeline
     pub async fn process_media_faces(&self, media_id: Uuid) -> Result<Vec<Face>> {
         let db = self.db.clone();
-        let media_item = db.get_media_item(media_id).await?
+        let media_item = db
+            .get_media_item(media_id)
+            .await?
             .ok_or_else(|| AppError::NotFound("Media item not found".to_string()))?;
 
         // Only process images
@@ -416,7 +439,9 @@ impl AIEngine {
 
         for detected in detected_faces {
             // Extract embedding
-            let embedding = self.extract_face_embedding(&media_item.file_path, &detected).await?;
+            let embedding = self
+                .extract_face_embedding(&media_item.file_path, &detected)
+                .await?;
 
             // Create face record
             let face = Face {
@@ -453,7 +478,7 @@ impl AIEngine {
     pub async fn cluster_faces(&self, threshold: f32) -> Result<Vec<FaceCluster>> {
         // Get all faces with embeddings
         let faces = sqlx::query_as::<_, Face>(
-            "SELECT * FROM faces WHERE embedding IS NOT NULL AND embedding != '[]'"
+            "SELECT * FROM faces WHERE embedding IS NOT NULL AND embedding != '[]'",
         )
         .fetch_all(self.db.pool())
         .await?;
@@ -516,13 +541,20 @@ impl AIEngine {
     }
 
     // Get face matches for a person
-    pub async fn find_face_matches(&self, person_id: Uuid, threshold: f32) -> Result<Vec<FaceMatch>> {
-        let person = self.db.get_person(person_id).await?
+    pub async fn find_face_matches(
+        &self,
+        person_id: Uuid,
+        threshold: f32,
+    ) -> Result<Vec<FaceMatch>> {
+        let person = self
+            .db
+            .get_person(person_id)
+            .await?
             .ok_or_else(|| AppError::NotFound("Person not found".to_string()))?;
 
         // Get reference embeddings for this person
         let ref_faces = sqlx::query_as::<_, Face>(
-            "SELECT * FROM faces WHERE person_id = ? AND embedding IS NOT NULL"
+            "SELECT * FROM faces WHERE person_id = ? AND embedding IS NOT NULL",
         )
         .bind(person_id.to_string())
         .fetch_all(self.db.pool())
@@ -534,7 +566,7 @@ impl AIEngine {
 
         // Get all unassigned faces
         let unassigned_faces = sqlx::query_as::<_, Face>(
-            "SELECT * FROM faces WHERE person_id IS NULL AND embedding IS NOT NULL"
+            "SELECT * FROM faces WHERE person_id IS NULL AND embedding IS NOT NULL",
         )
         .fetch_all(self.db.pool())
         .await?;

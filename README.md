@@ -10,7 +10,11 @@
 
 ---
 
+> **Development status (December 19, 2026):** PhotoVerse AI is still in development and is **not yet ready to install**. The frontend production build passes, but the Windows Tauri/Rust build and real-media workflows have not yet been verified. The features below describe the product goals; they should not be interpreted as a claim that every feature is currently implemented. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [TODO.md](TODO.md) for verified progress and remaining work.
+
 ## ✨ Features
+
+The following are planned capabilities, being implemented and verified incrementally:
 
 ### 📁 Universal Media Discovery
 - **Multi-drive indexing** — Internal, external USB, SSD, NAS, network drives simultaneously
