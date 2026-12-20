@@ -2,7 +2,7 @@
 
 ## Release blockers
 
-- [ ] Install/repair Windows Rust MSVC target and linker; pass `cargo check`.
+- [ ] Configure Windows MSVC Rust compiler, linker, and Windows SDK libraries; pass `cargo check`.
 - [ ] Pass `cargo tauri build` on Windows.
 - [ ] Resolve remaining moderate ESLint development-dependency findings (production-only audit is clean).
 - [ ] Add automated tests; Vitest currently finds no test files.

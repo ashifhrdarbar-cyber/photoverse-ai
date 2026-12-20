@@ -19,7 +19,7 @@
 
 ## Not verified / blockers
 
-- Rust/Tauri compilation is **blocked on this PC's Rust toolchain**, not confirmed passing: the MSVC target reports missing `core`, and the configured `lld-link.exe` is unavailable. The alternate installed Rust compiler requests `x86_64-w64-mingw32-clang`, also unavailable. Rust formatting parses the source successfully, but that is not a substitute for compilation.
+- Rust/Tauri compilation is **not yet verified**: the default compiler on `PATH` is a non-MSVC `gnullvm` build, while the MSVC toolchain is installed separately. Pointing Cargo at that toolchain gets as far as linking, but the usable linker/Windows SDK library setup is missing or misconfigured (`kernel32.lib` and other system libs cannot be found). Rust formatting parses the source successfully, but that is not a substitute for compilation.
 - No verified desktop launch, media scan, drive reconnect, or installer.
 - Full `npm audit` still reports **5 moderate development-dependency findings** in the ESLint dependency chain. No critical findings remain; production-only audit is clean.
 - No automated frontend tests currently exist.
@@ -27,7 +27,7 @@
 
 ## Next development task
 
-1. Resolve/install the Windows MSVC Rust build prerequisites (including the MSVC target standard library and linker), then run `cargo check` and the Tauri build.
+1. Resolve the Windows MSVC toolchain selection and linker/Windows SDK library paths, then run `cargo check` and the Tauri build.
 2. Resolve the remaining moderate ESLint dependency findings and rerun build/tests/audit.
 3. Add focused tests for the Tauri boundary, pagination, settings, and viewer.
 4. Exercise the app against a disposable sample-media folder; verify scanning never alters originals.
