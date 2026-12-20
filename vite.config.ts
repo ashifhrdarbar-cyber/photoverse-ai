@@ -1,24 +1,26 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import path from 'path'
+import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
   build: {
     outDir: 'dist',
     sourcemap: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          ui: ['lucide-react', 'clsx', 'tailwind-merge'],
-          query: ['@tanstack/react-query'],
-          tauri: ['@tauri-apps/api'],
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', test: /node_modules[\\/](?:react|react-dom|react-router|react-router-dom)[\\/]/, priority: 20 },
+            { name: 'query', test: /node_modules[\\/]@tanstack[\\/]react-query[\\/]/, priority: 15 },
+            { name: 'tauri', test: /node_modules[\\/]@tauri-apps[\\/]/, priority: 10 },
+            { name: 'ui', test: /node_modules[\\/](?:lucide-react|clsx|tailwind-merge)[\\/]/, priority: 5 },
+          ],
         },
       },
     },

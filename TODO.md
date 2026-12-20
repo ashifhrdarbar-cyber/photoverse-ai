@@ -4,7 +4,7 @@
 
 - [ ] Install/repair Windows Rust MSVC target and linker; pass `cargo check`.
 - [ ] Pass `cargo tauri build` on Windows.
-- [ ] Upgrade vulnerable development dependencies (full audit currently reports 11 findings; production-only audit is clean).
+- [ ] Resolve remaining moderate ESLint development-dependency findings (production-only audit is clean).
 - [ ] Add automated tests; Vitest currently finds no test files.
 - [ ] Run the desktop app and verify drive discovery, scanning, thumbnails, offline/reconnect handling, and original-file safety.
 - [ ] Verify CI and install-test the generated Windows package.
